@@ -45,22 +45,65 @@ def test_first_check_says_it_started_and_later_only_real_changes_are_sent(tmp_pa
     # 便宜 3% 以上（跟上次「通知」的 9,752 比）
     _run(st, NOW + timedelta(hours=24), _page("9,400"), sent)
     assert "變便宜了" in sent[-1] and "比上次通知的 9,752 便宜 352" in sent[-1]
-    # 貴 5% 以上
-    _run(st, NOW + timedelta(hours=36), _page("9,900"), sent)
-    assert "漲價了" in sent[-1] and "9,400" in sent[-1]
+    # 貴 5% 以上：只查到一次不發，連續兩次才發
+    assert _run(st, NOW + timedelta(hours=36), _page("9,900"), sent)["notified"] == 0
+    _run(st, NOW + timedelta(hours=48), _page("9,950"), sent)
+    assert "漲價了（連續兩次查到）" in sent[-1] and "比上次通知的 9,400 貴 550" in sent[-1]
     assert len(sent) == 3
 
 
-def test_no_direct_is_reported_once(tmp_path):
+def test_no_direct_needs_two_checks_and_is_reported_once(tmp_path):
     st = Store(str(tmp_path / "p.db"))
     sent = []
     _run(st, NOW, _page("9,752"), sent)
     _run(st, NOW + timedelta(hours=12), _page("12,000", nonstop=False), sent)
-    assert "查不到直飛" in sent[-1]
+    assert len(sent) == 1                                          # 只一次：可能暫時沒座位
     _run(st, NOW + timedelta(hours=24), _page("12,000", nonstop=False), sent)
+    assert "查不到直飛（上次通知 9,752）" in sent[-1]
+    _run(st, NOW + timedelta(hours=36), _page("12,000", nonstop=False), sent)
     assert len(sent) == 2                                          # 不重複通知
-    _run(st, NOW + timedelta(hours=36), _page("9,752"), sent)
+    _run(st, NOW + timedelta(hours=48), _page("9,752"), sent)
     assert "開始追蹤" in sent[-1]                                   # 又查得到：重新當作基準
+
+
+def test_a_one_off_spike_or_gap_sends_nothing(tmp_path):
+    """2026-11-28 熊本實際紀錄：9,752 → 9,752 → 10,252 → 9,752，只該發第一則。"""
+    st = Store(str(tmp_path / "p.db"))
+    sent = []
+    for h, price in enumerate(["9,752", "9,752", "10,252", "9,752"]):
+        _run(st, NOW + timedelta(hours=12 * h), _page(price), sent)
+    assert len(sent) == 1 and "開始追蹤" in sent[0]
+    # 查不到直飛一次又回來：也不發
+    _run(st, NOW + timedelta(hours=48), _page("12,000", nonstop=False), sent)
+    _run(st, NOW + timedelta(hours=60), _page("9,752"), sent)
+    assert len(sent) == 1
+
+
+def test_a_drop_is_still_sent_on_the_first_check(tmp_path):
+    st = Store(str(tmp_path / "p.db"))
+    sent = []
+    _run(st, NOW, _page("9,752"), sent)
+    _run(st, NOW + timedelta(hours=12), _page("9,252"), sent)
+    assert len(sent) == 2 and "變便宜了" in sent[-1]
+    # 漲回來兩次才發，而且是跟上次「通知」的 9,252 比
+    _run(st, NOW + timedelta(hours=24), _page("9,752"), sent)
+    assert len(sent) == 2
+    _run(st, NOW + timedelta(hours=36), _page("9,752"), sent)
+    assert "漲價了（連續兩次查到）" in sent[-1] and "比上次通知的 9,252 貴 500" in sent[-1]
+
+
+def test_rise_needs_the_previous_check_above_the_line_too(tmp_path):
+    """上一次沒到 +5%（或查不到直飛）就不算連續。"""
+    st = Store(str(tmp_path / "p.db"))
+    sent = []
+    _run(st, NOW, _page("10,000"), sent)
+    _run(st, NOW + timedelta(hours=12), _page("10,400"), sent)       # +4%
+    _run(st, NOW + timedelta(hours=24), _page("10,600"), sent)       # +6%，上一次只 +4%
+    _run(st, NOW + timedelta(hours=36), _page("12,000", nonstop=False), sent)
+    _run(st, NOW + timedelta(hours=48), _page("10,600"), sent)       # 上一次查不到直飛
+    assert len(sent) == 1
+    _run(st, NOW + timedelta(hours=60), _page("10,500"), sent)       # +5% 連兩次
+    assert "漲價了" in sent[-1] and "10,500" in sent[-1]
 
 
 def test_a_failed_fetch_is_retried_next_hour_and_counted_in_the_ledger(tmp_path):
