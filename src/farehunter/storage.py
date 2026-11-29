@@ -731,6 +731,15 @@ class Store:
                           (origin, destination, depart, ret, checked_at, price, carriers))
         self.conn.commit()
 
+    def trip_watch_last_check(self, origin: str, destination: str, depart: str,
+                              ret: str) -> tuple[float | None, str] | None:
+        """最近一次成功查詢的 (價格（None＝查不到直飛）, 時間)；沒查過回 None。"""
+        row = self.conn.execute(
+            "SELECT price, checked_at FROM trip_watch_checks WHERE origin=? AND destination=?"
+            " AND depart_date=? AND return_date=? ORDER BY julianday(checked_at) DESC, rowid DESC LIMIT 1",
+            (origin, destination, depart, ret)).fetchone()
+        return None if row is None else (row[0], row[1])
+
     def trip_watch_last_notified(self, origin: str, destination: str, depart: str,
                                  ret: str) -> tuple[float | None, str] | None:
         """(上次通知的價格（None＝通知的是查不到直飛）, 時間)；沒通知過回 None。"""

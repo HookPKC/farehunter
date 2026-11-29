@@ -7,9 +7,12 @@
 Bright Data 抓同一個 Google Flights 頁面（brightdata_flights 的 fetch／parse／select，價格語意相同：
 Google 觀測價精確），取直飛最低價，跟上次通知的價格比：
 - 第一次查到 → 「開始追蹤」，讓使用者知道有在跑；
-- 便宜 DROP_PCT% 以上 → 「變便宜了」；
+- 便宜 DROP_PCT% 以上 → 「變便宜了」（一查到就發）；
 - 貴 RISE_PCT% 以上 → 「漲價了」（促銷價可能賣完）；
 - 頁面正常但查不到直飛 → 「查不到直飛」（可能賣完）。
+壞消息（漲價、查不到直飛）要**連續兩次**查到才發：2026-11-28 熊本 9,752 → 10,252 → 9,752（虎航某段票價
+跳一級 500 又回來），只查一次就發，使用者連收「漲價了」「變便宜了」兩則，價格其實沒變。代價是真的漲價、
+賣完時晚一輪（約 12 小時）才知道。
 只發 Telegram 給擁有者（不佔 LINE 額度），半夜靜音送達。出發日到了就不再查。
 
 **不寫 observations**：看板的航線清單取自 observations 的所有航線，熊本會變成第 9 條線；結果另記在
@@ -63,22 +66,30 @@ def _title(t: dict) -> str:
 
 
 def message(t: dict, price: float | None, carriers: str | None, last: float | None,
-            now: datetime) -> str | None:
-    """要發的訊息；不用發回 None。last＝上次通知的價格（None＝還沒通知過，或上次通知的是查不到直飛）。"""
+            now: datetime, prev: tuple[float | None, str] | None = None) -> str | None:
+    """要發的訊息；不用發回 None。last＝上次通知的價格（None＝還沒通知過，或上次通知的是查不到直飛）。
+
+    prev＝這次之前的上一次查詢 (價格（None＝查不到直飛）, 時間)；None＝之前沒查過。漲價、查不到直飛
+    都要上一次也一樣才發（見模組說明）。
+    """
+    prev_price = prev[0] if prev else None
     head = f"🔎 追蹤中的行程：{_title(t)}" + (f"（{t['note']}）" if t["note"] else "")
     stamp = now.astimezone(TW).strftime("%m/%d %H:%M")
     if price is None:
-        if last is None:
+        if last is None or prev is None or prev_price is not None:
             return None
         body = f"Google 上查不到直飛（上次通知 {last:,.0f}）——可能賣完了，或暫時沒有座位"
     else:
         now_line = f"Google 直飛實價：{price:,.0f} TWD（{carriers or '—'}）"
         if last is None:
-            body = f"開始追蹤。{now_line}\n之後便宜 {DROP_PCT:.0f}% 以上、或貴 {RISE_PCT:.0f}% 以上會再通知你"
+            body = (f"開始追蹤。{now_line}\n之後便宜 {DROP_PCT:.0f}% 以上會再通知你；"
+                    f"貴 {RISE_PCT:.0f}% 以上或查不到直飛，要連續兩次查到才通知")
         elif price <= last * (1 - DROP_PCT / 100):
             body = f"變便宜了！{now_line}\n比上次通知的 {last:,.0f} 便宜 {last - price:,.0f}（−{(1 - price / last) * 100:.0f}%）"
         elif price >= last * (1 + RISE_PCT / 100):
-            body = (f"漲價了。{now_line}\n比上次通知的 {last:,.0f} 貴 {price - last:,.0f}"
+            if prev_price is None or prev_price < last * (1 + RISE_PCT / 100):
+                return None                                # 只貴這一次：可能跳一下就回來
+            body = (f"漲價了（連續兩次查到）。{now_line}\n比上次通知的 {last:,.0f} 貴 {price - last:,.0f}"
                     f"（+{(price / last - 1) * 100:.0f}%），便宜的座位可能賣完了")
         else:
             return None
@@ -109,10 +120,11 @@ def run(store, cfg: dict, now: datetime, *, fetcher=None, sender=None) -> dict:
             offers, _ = bd.select(*key, itineraries)
             best = min((o for o in offers if o.fare_class == "any"), key=lambda o: o.price, default=None)
             price, carriers = (best.price, best.carriers) if best else (None, None)
+            prev = store.trip_watch_last_check(*key)       # 先讀上一次，再記這一次
             store.record_trip_watch_check(*key, now.isoformat(timespec="seconds"), price, carriers)
             stats["checked"] += 1
             last = store.trip_watch_last_notified(*key)
-            text = message(t, price, carriers, last[0] if last else None, now)
+            text = message(t, price, carriers, last[0] if last else None, now, prev)
             if text and sender(text):
                 store.record_trip_watch_notice(*key, now.isoformat(timespec="seconds"), price)
                 stats["notified"] += 1
