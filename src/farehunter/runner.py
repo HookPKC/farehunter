@@ -690,7 +690,8 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
         # 會消失、下一輪重發，所以不跑。
         if not all_searches_failed(summary):
             try:
-                summary["digest"] = daily_digest.maybe_send(store, cfg["routes"], now)
+                summary["digest"] = daily_digest.maybe_send(store, cfg["routes"], now,
+                                                             trip_watch.trips(cfg))
                 if summary["digest"].get("skipped") == "send_failed":
                     store.note_notify_failure()
             except Exception:

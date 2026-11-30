@@ -123,13 +123,64 @@ def test_without_telegram_nothing_is_sent(tmp_path, monkeypatch):
     assert dd.maybe_send(st, ROUTES, NOW) == {"sent": False, "skipped": "no_telegram"}
 
 
+# ---- 行程追蹤 --------------------------------------------------------------------------
+
+TRIPS = [{"origin": "KHH", "destination": "KMJ", "depart": "2027-03-02", "return": "2027-03-09", "note": ""}]
+KMJ = ("KHH", "KMJ", "2027-03-02", "2027-03-09")
+
+
+def _hours_ago(h):
+    return (NOW - timedelta(hours=h)).isoformat(timespec="seconds")
+
+
+def test_trip_line_shows_the_latest_check_against_the_last_notice(tmp_path):
+    st = _store(tmp_path)
+    st.record_trip_watch_check(*KMJ, _hours_ago(15), 9752.0, "IT")
+    st.record_trip_watch_notice(*KMJ, _hours_ago(15), 9752.0)
+    st.record_trip_watch_check(*KMJ, _hours_ago(3), 9752.0, "IT")       # 台灣 11/22 05:17
+    lines = dd.build(st, ROUTES, NOW, TRIPS).splitlines()
+    trip = [x for x in lines if "追蹤中" in x]
+    assert trip == ["🔎 追蹤中：高雄⇄熊本 3/2（二）–3/9（二） 7 晚 9,752（台灣虎航，05:17 查，跟上次通知一樣）"]
+    assert lines.index(trip[0]) == len(lines) - 2                      # 在最後一行（警報數、LINE）之前
+    # 價格動了但沒到通知門檻：寫出差多少，看得出為什麼沒通知
+    st.record_trip_watch_check(*KMJ, _hours_ago(1), 9552.0, "IT")
+    assert dd.trip_lines(st, TRIPS, NOW) == [
+        "🔎 追蹤中：高雄⇄熊本 3/2（二）–3/9（二） 7 晚 9,552（台灣虎航，07:17 查，上次通知 9,752，便宜 200）"]
+
+
+def test_trip_line_for_no_direct_stale_and_never_checked(tmp_path):
+    st = _store(tmp_path)
+    assert dd.trip_lines(st, TRIPS, NOW) == ["🔎 追蹤中：高雄⇄熊本 3/2（二）–3/9（二） 7 晚 還沒查到結果"]
+    st.record_trip_watch_check(*KMJ, _hours_ago(30), None, None)       # 台灣 11/21 02:17
+    assert dd.trip_lines(st, TRIPS, NOW) == [
+        "⚠️ 🔎 追蹤中：高雄⇄熊本 3/2（二）–3/9（二） 7 晚 查不到直飛（11/21 02:17 查），超過一天沒查到新結果"]
+    st.record_trip_watch_check(*KMJ, _hours_ago(25), 9752.0, "IT")     # 25 小時：還不算停
+    assert dd.trip_lines(st, TRIPS, NOW)[0].startswith("🔎") and "還沒通知過" in dd.trip_lines(st, TRIPS, NOW)[0]
+
+
+def test_a_broken_trip_line_does_not_stop_the_digest(tmp_path, monkeypatch):
+    st = _store(tmp_path)
+
+    def boom(*a, **k):
+        raise RuntimeError("bug")
+    monkeypatch.setattr(dd, "trip_lines", boom)
+    assert dd.build(st, ROUTES, NOW, TRIPS).startswith("☀️ FareHunter 每日行情")
+
+
+def test_departed_or_no_trips_add_nothing(tmp_path):
+    st = _store(tmp_path)
+    gone = [{**TRIPS[0], "depart": "2026-11-22", "return": "2026-11-29"}]   # 台灣今天出發
+    assert dd.trip_lines(st, gone, NOW) == []
+    assert "追蹤中" not in dd.build(st, ROUTES, NOW)
+
+
 # ---- runner ------------------------------------------------------------------------
 
-def _run(tmp_path, monkeypatch, now):
+def _run(tmp_path, monkeypatch, now, extra=""):
     cfg = tmp_path / "config.yaml"
     cfg.write_text(
         "defaults:\n  currency: twd\n  months_ahead: 1\n  pause_seconds: 0\n"
-        "routes:\n  - origin: KHH\n    destination: OKA\n    absolute_threshold: 5000\n",
+        "routes:\n  - origin: KHH\n    destination: OKA\n    absolute_threshold: 5000\n" + extra,
         encoding="utf-8")
     monkeypatch.setattr(runner_mod, "TravelpayoutsClient",
                         type("C", (), {"__init__": lambda s, *a, **k: None,
@@ -159,3 +210,11 @@ def test_a_broken_digest_does_not_stop_the_run(tmp_path, monkeypatch):
     monkeypatch.setattr(dd, "build", boom)
     summary = _run(tmp_path, monkeypatch, NOW)
     assert summary["health"] is not None and "digest" not in summary
+
+
+def test_the_morning_run_lists_the_watched_trips(tmp_path, monkeypatch):
+    sent = []
+    _telegram(monkeypatch, sent)
+    _run(tmp_path, monkeypatch, NOW, "watch_trips:\n  - origin: KHH\n    destination: KMJ\n"
+         "    depart: '2027-03-02'\n    return: '2027-03-09'\n")
+    assert "🔎 追蹤中：高雄⇄熊本 3/2（二）–3/9（二） 7 晚 還沒查到結果" in sent[0]

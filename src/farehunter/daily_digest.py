@@ -10,6 +10,8 @@
   MIN_LEAD_DAYS 天後），跟上週同一段時間比；低於門檻的標 ✅、排前面。另列昨天的警報數、LINE 剩餘。
 - **傳統航空**（2026-11-22 起）：另列各線傳統航空（非廉航）的最低直飛實價，照價格排；沒有傳統
   航空直飛的線（CTS、NGO）不列。
+- **行程追蹤**（2026-12-01 起）：`watch_trips` 每一趟列一行最近一次查到的價格，跟上次通知比。價格沒變時
+  trip_watch 不發通知，使用者分不出「沒變」和「壞了」；超過 TRIP_STALE_HOURS 小時沒有新結果標 ⚠️。
 - **價格語意**：只列 Google 實價（精確數字）。不列快取估價（要寫「約」）、也不列虎航官網價
   （單程未稅，最低價常訂不到，見 ADR 0005）。
 """
@@ -19,6 +21,7 @@ import logging
 from datetime import datetime, timedelta
 
 from . import notify
+from . import trip_watch
 from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS
 
 log = logging.getLogger(__name__)
@@ -35,6 +38,8 @@ AIRLINE_NAMES = {
     "BC": "天馬航空", "SL": "泰國獅航", "VZ": "泰越捷", "UA": "聯合航空",
 }
 WEEKDAYS = "一二三四五六日"
+#: 行程追蹤每 12 小時查一次；超過這麼久沒有新結果，代表連續兩次以上沒查成
+TRIP_STALE_HOURS = 26
 
 
 def _tw(now: datetime) -> datetime:
@@ -143,7 +148,43 @@ def _line_left(store, now: datetime) -> int | None:
     return None if row is None else int(row[0])
 
 
-def build(store, routes: list[dict], now: datetime) -> str:
+def trip_lines(store, trips: list[dict], now: datetime) -> list[str]:
+    """行程追蹤每一趟一行：最近一次查到的價格、查詢時間、跟上次通知比。出發日到了不列。"""
+    t_now = _tw(now)
+    out = []
+    for t in trips:
+        if t["depart"] <= t_now.date().isoformat():
+            continue
+        key = (t["origin"], t["destination"], t["depart"], t["return"])
+        head = f"🔎 追蹤中：{trip_watch._title(t)}"
+        last = store.trip_watch_last_check(*key)
+        if last is None:
+            out.append(f"{head} 還沒查到結果")
+            continue
+        price, at = last
+        checked = datetime.fromisoformat(at)
+        c = _tw(checked)
+        when = c.strftime("%H:%M") if c.date() == t_now.date() else f"{c.month}/{c.day} {c:%H:%M}"
+        if price is None:
+            line = f"{head} 查不到直飛（{when} 查）"
+        else:
+            who = _airlines(store.conn.execute(
+                "SELECT carriers FROM trip_watch_checks WHERE origin=? AND destination=? AND depart_date=?"
+                " AND return_date=? AND checked_at=?", (*key, at)).fetchone()[0])
+            told = store.trip_watch_last_notified(*key)
+            told = told[0] if told else None
+            if told is None or told == price:
+                vs = "跟上次通知一樣" if told == price else "還沒通知過"
+            else:
+                vs = f"上次通知 {told:,.0f}，{'便宜' if price < told else '貴'} {abs(price - told):,.0f}"
+            line = f"{head} {price:,.0f}（{who + '，' if who else ''}{when} 查，{vs}）"
+        if now - checked > timedelta(hours=TRIP_STALE_HOURS):
+            line = f"⚠️ {line}，超過一天沒查到新結果"
+        out.append(line)
+    return out
+
+
+def build(store, routes: list[dict], now: datetime, trips: list[dict] = ()) -> str:
     t = _tw(now)
     lines = [f"☀️ FareHunter 每日行情 {t.month}/{t.day:02d}（{WEEKDAYS[t.weekday()]}）",
              f"近 {LOOKBACK_HOURS} 小時查到的最低直飛實價（Google，住 {MIN_STAY_NIGHTS}–{MAX_STAY_NIGHTS} 晚）"]
@@ -157,6 +198,10 @@ def build(store, routes: list[dict], now: datetime) -> str:
     if full:
         lines.append("傳統航空最低（華航、長榮、星宇等）")
         lines.extend(_line(x) for x in full)
+    try:
+        lines.extend(trip_lines(store, list(trips), now))
+    except Exception:                                      # noqa: BLE001
+        log.exception("每日摘要的行程追蹤那行出錯，略過（其他照發）")
     tail = ["✅ 低於門檻", f"昨天警報 {_alerts_yesterday(store, now)} 則"]
     left = _line_left(store, now)
     if left is not None:
@@ -165,13 +210,13 @@ def build(store, routes: list[dict], now: datetime) -> str:
     return "\n".join(lines)
 
 
-def maybe_send(store, routes: list[dict], now: datetime) -> dict:
+def maybe_send(store, routes: list[dict], now: datetime, trips: list[dict] = ()) -> dict:
     """該發就組好發出；回傳 {"sent": bool, "skipped": 原因}。送失敗只記 log，下一輪再試。"""
     if not notify.telegram_configured():
         return {"sent": False, "skipped": "no_telegram"}
     if not due(store, now):
         return {"sent": False, "skipped": "not_due"}
-    text = build(store, routes, now)
+    text = build(store, routes, now, trips)
     if not notify.send_telegram(text, quiet=notify.quiet_hours(now)):
         log.warning("每日摘要沒送出，下一輪再試（最晚到台灣時間 %d 點）", SEND_UNTIL_HOUR)
         return {"sent": False, "skipped": "send_failed"}
