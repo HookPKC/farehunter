@@ -17,8 +17,9 @@ defaults:
   # 相當，21 則 big_drop 有 20 則跌幅完全相同、1 則兩種算法在 35% 下都不發（ADR 0002）。
   min_history: 20
   # 傳統航空特價警報（runner._full_alerts）：比該線近 14 天傳統航空最低價再便宜 5% 才發。
-  # 2026-11-22 寫好、先關著；12/1 LINE 額度重置後，使用者確認再改成 true。
-  full_alerts: false
+  # 2026-11-22 寫好、先關著；2026-12-10 使用者確認打開。LINE 照一般規則（同一條線 3 天內廣播過就只發
+  # Telegram，不分廉航、傳統航空）。
+  full_alerts: true
   pause_seconds: 0.6
   # market: 不要設——2026-10 實測 12 個市場結果完全相同、對冷門線沒有幫助（ADR 0003）
 
