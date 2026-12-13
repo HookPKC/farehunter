@@ -151,9 +151,15 @@ FAIL 時看 `shadow_within_by_provider`／`calendar_vs_ref_by_provider`，分得
   結果的次數（2026-11-09 起等待上限放寬到 120 秒，這個數字大致就是放寬救回來的）。每月
   5,000 次免費、1 日重置，程式會自動配速用到約 4,750 次；用完就停，不會扣款。一輪花在
   Bright Data 上的時間到 10 分鐘就不再送新的請求（所以連續逾時的輪次，`requests` 會比
-  `allowance` 少）。
+  `allowance` 少）。`alert_retries` 是警報發出前的驗證碰到解析不到的頁面、同一輪再查的次數
+  （2026-12-13 起，含在 `requests` 裡）。
 - **`errors` 連好幾輪都等於 `requests`**：多半是 Google 改版、解析不到，或金鑰失效。
   抓價不受影響，有空再找 AI 看。
+- **log 有「page fetched but no itineraries parsed（… 標題「Verifying...」…）」**：Google 擋機器人的
+  驗證頁。2026-12-11 起約三分之一的頁面是這種（之前約 15%），跟查哪一趟無關：巡檢就是少一筆；
+  警報發出前的驗證碰到時，同一輪會再查一次（`alert_retries`），多半就拿到。括號裡的標題是
+  「Before you continue…」是同意頁；標題正常、特徵有「有 aria-label」卻解析不到，才比較像
+  Google 改版（要修 `brightdata_flights.parse`）。
 - **想停用**：到 GitHub repo → Settings → Secrets and variables → Actions，刪掉
   `BRIGHTDATA_API_KEY`。下一輪起就完全不碰 Bright Data。
 - **安全**：Bright Data 後台或 API 給的 zone 密碼、金鑰，都不要貼進對話、文件或 commit。
