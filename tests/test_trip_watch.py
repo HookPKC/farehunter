@@ -158,7 +158,10 @@ def test_runner_runs_it_only_with_bright_data(tmp_path, monkeypatch):
     assert called == [1]
 
 
-def test_config_watches_the_kumamoto_trip():
+def test_config_watch_trips_are_well_formed():
+    """config.yaml 的 watch_trips 每一筆都讀得懂（格式不對會被略過，等於沒在追蹤）。
+    2026-12-13 使用者取消熊本行程，目前清單是空的；之後加新行程，這裡會擋下寫錯的。"""
     cfg = yaml.safe_load((Path(__file__).resolve().parents[1] / "config.yaml").read_text("utf-8"))
-    assert tw.trips(cfg)[0] | {"note": ""} == {"origin": "KHH", "destination": "KMJ", "depart": "2027-03-02",
-                                               "return": "2027-03-09", "note": ""}
+    raw = cfg.get("watch_trips") or []
+    assert isinstance(raw, list)
+    assert len(tw.trips(cfg)) == len(raw)
