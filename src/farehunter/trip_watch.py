@@ -113,9 +113,10 @@ def run(store, cfg: dict, now: datetime, *, fetcher=None, sender=None) -> dict:
             continue
         ok = False
         try:
-            itineraries = bd.parse(fetcher(*key))
+            page = fetcher(*key)
+            itineraries = bd.parse(page)
             if not itineraries:
-                raise bd.BrightDataError("page fetched but no itineraries parsed")
+                raise bd.PageNotParsed(f"page fetched but no itineraries parsed（{bd.page_hint(page)}）")
             ok = True
             offers, _ = bd.select(*key, itineraries)
             best = min((o for o in offers if o.fare_class == "any"), key=lambda o: o.price, default=None)

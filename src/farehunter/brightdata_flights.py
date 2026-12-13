@@ -99,6 +99,11 @@ class BrightDataTimeout(BrightDataError):
     """等不到回應（連線或讀取逾時）。分開算，才看得出放寬等待上限有沒有用。"""
 
 
+class PageNotParsed(BrightDataError):
+    """頁面拿到了，卻一筆航班都解析不到：Google 的驗證頁（2026-12-11 起約三分之一，標題
+    「Verifying...」）、同意頁，或改版。分開算，警報驗證才知道值不值得同一輪再查一次。"""
+
+
 @dataclass(frozen=True)
 class Itinerary:
     price: float
@@ -174,6 +179,29 @@ def parse(page: str) -> list[Itinerary]:
                              nonstop="Nonstop flight" in rest,
                              airlines=tuple(n for n in names if n)))
     return out
+
+
+#: 解析不到航班時，頁面裡有沒有這些字（判斷是 Google 同意頁、驗證頁還是改版）
+_PAGE_MARKERS = (("consent", "consent"), ("before you continue", "同意頁"),
+                 ("unusual traffic", "異常流量"), ("captcha", "captcha"), ("/sorry/", "sorry 頁"),
+                 ("aria-label", "有 aria-label"))
+
+
+def page_hint(page) -> str:
+    """解析失敗的頁面摘要（大小、<title>、特徵字），給 log 判斷原因。頁面是 Google 的公開 HTML，
+    不含金鑰；只取標題前 60 字。Bright Data、ChocoData、ScrapingAnt 共用（原本只在 ChocoData，
+    2026-12-13 搬來這裡）。"""
+    if not isinstance(page, str):
+        return f"非文字（{type(page).__name__}）"
+    low = page.lower()
+    title = ""
+    i = low.find("<title")
+    if i >= 0:
+        j, k = low.find(">", i), low.find("</title>", i)
+        if 0 <= j < k:
+            title = " ".join(page[j + 1:k].split())[:60]
+    marks = [name for key, name in _PAGE_MARKERS if key in low]
+    return f"{len(page):,} 字，標題「{title}」，特徵：{'、'.join(marks) or '無'}"
 
 
 def select(origin: str, dest: str, depart: str, ret: str, itineraries: list[Itinerary],
@@ -255,6 +283,9 @@ class Verifier:
     tiger_hints: dict = {}
     label = "Bright Data"
     parse = staticmethod(parse)
+    #: 警報驗證拿到解析不到航班的頁面時，同一輪再查幾次（見 verify_alert）。google-flights2 是
+    #: JSON API，空結果就是沒有，子類別設 0。
+    unparsed_retries = 1
 
     def __init__(self, store, now: datetime, *, allowance: int | None = None,
                  fetcher=None, clock=time.monotonic):
@@ -262,13 +293,15 @@ class Verifier:
         self.left = self._allowance() if allowance is None else allowance
         self.fetch = fetcher or self._default_fetch()
         self.clock = clock
+        self.last_unparsed = False    # 最近一次 check() 是不是「拿到頁面卻解析不到」
         # no_direct：頁面正常但沒有可寫入的直飛價（那天沒直飛、或航空公司名稱對不上）
         # timeouts：等不到回應的次數（含在 errors 裡）；ok_over_60s：成功、但花了超過 60 秒
         # （舊的等待上限可能會丟掉的那種）；slowest_s：拿到頁面的請求裡最慢的一次。
         # 逾時、慢的成功與總耗時也逐日累計在 prices.db 的 api_usage（timeouts、slow_ok、seconds）
+        # alert_retries：警報驗證拿到解析不到的頁面、同一輪再查的次數（含在 requests 裡）
         self.stats = {"allowance": self.left, "requests": 0, "ok": 0, "recorded": 0,
-                      "no_direct": 0, "alerts_checked": 0, "swept": 0, "errors": 0,
-                      "timeouts": 0, "ok_over_60s": 0, "slowest_s": 0}
+                      "no_direct": 0, "alerts_checked": 0, "alert_retries": 0, "swept": 0,
+                      "errors": 0, "timeouts": 0, "ok_over_60s": 0, "slowest_s": 0}
         self.spent_s = 0.0        # 這輪 check() 花掉的秒數（含失敗、解析與寫入），對照 RUN_BUDGET_S
 
     def _allowance(self) -> int:
@@ -292,6 +325,7 @@ class Verifier:
             return None
         self.left -= 1
         self.stats["requests"] += 1
+        self.last_unparsed = False
         ok = slow = timed_out = False
         # 同一個時間戳寫進 api_checks 與 observations：落空判定（api_misses_by_date）靠
         # 「observed_at ≥ checked_at 的同行程觀測」認出這一趟有結果
@@ -307,8 +341,9 @@ class Verifier:
                                         parsed=bool(itineraries),
                                         want=carrier_signature(want_carriers))
             if not itineraries:
-                # 頁面拿到了卻一筆都解析不到：多半是 Google 改版，要看得見
-                raise BrightDataError("page fetched but no itineraries parsed")
+                # 頁面拿到了卻一筆都解析不到：Google 的驗證頁、同意頁或改版，要看得見；
+                # log 附上頁面標題與大小，分得出是哪一種（2026-12-13 起）
+                raise PageNotParsed(f"page fetched but no itineraries parsed（{page_hint(page)}）")
             ok = True
             slow = took > OLD_READ_TIMEOUT_S
             self.stats["ok_over_60s"] += slow
@@ -327,6 +362,7 @@ class Verifier:
             return matched
         except BrightDataError as exc:
             timed_out = isinstance(exc, BrightDataTimeout)
+            self.last_unparsed = isinstance(exc, PageNotParsed)
             self.stats["errors"] += 1
             self.stats["timeouts"] += timed_out
             log.warning("%s %s→%s %s/%s: %s", self.label, origin, dest, depart, ret, exc)
@@ -382,11 +418,25 @@ class Verifier:
     def verify_alert(self, origin: str, dest: str, depart: str, ret: str,
                      want_carriers: str | None) -> Offer | None:
         """警報發出前的驗證（ADR 0004 的第一優先）；跟 check 相同，只是另外計數
-        （額度或時間用完、沒有真的送出請求時不算）。"""
+        （額度或時間用完、沒有真的送出請求時不算）。
+
+        拿到的頁面解析不到航班 → 這輪還有額度與時間就馬上再查一次（最多 unparsed_retries 次）。
+        2026-12-11 起約三分之一的頁面是 Google 的「Verifying...」驗證頁，跟查哪一趟無關，再查
+        多半就拿到；不再查的話這則警報只能照快取價（未驗證）發，而且替同一組航空查過、24 小時內
+        不會再驗（checked_recently）。逾時、HTTP 錯誤不重查（等很久，或重查也一樣）。
+        巡檢不重查：重查跟改查另一趟花的額度一樣，沒有好處。"""
         if not self._can_send():
             return None
         self.stats["alerts_checked"] += 1
-        return self.check(origin, dest, depart, ret, want_carriers)
+        found = self.check(origin, dest, depart, ret, want_carriers)
+        for _ in range(self.unparsed_retries):
+            if found is not None or not self.last_unparsed or not self._can_send():
+                break
+            self.stats["alert_retries"] += 1
+            log.info("%s %s→%s %s/%s：頁面解析不到航班，同一輪再查一次",
+                     self.label, origin, dest, depart, ret)
+            found = self.check(origin, dest, depart, ret, want_carriers)
+        return found
 
     def weekday_outcomes(self, origin: str, dest: str) -> WeekdayOutcomes:
         """冷門線各星期幾（0＝週一）的最近結果。

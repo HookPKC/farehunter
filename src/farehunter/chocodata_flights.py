@@ -36,7 +36,8 @@ from urllib.parse import quote, quote_plus
 import requests
 
 from .brightdata_flights import (MIN_LEAD_DAYS, RECHECK_HOURS, HIT_MEMORY_DAYS,
-                                 MISS_MEMORY_DAYS, anchor_trips, parse, search_url, select)
+                                 MISS_MEMORY_DAYS, anchor_trips, page_hint, parse, search_url,
+                                 select)
 from .brightdata_flights import PROVIDER as BRIGHTDATA
 from . import calendar_hints, tigerair_calendar
 
@@ -114,26 +115,8 @@ def fetch(origin: str, dest: str, depart: str, ret: str,
     return page
 
 
-#: 解析不到航班時，頁面裡有沒有這些字（判斷是 Google 同意頁、驗證頁還是改版）
-_PAGE_MARKERS = (("consent", "consent"), ("before you continue", "同意頁"),
-                 ("unusual traffic", "異常流量"), ("captcha", "captcha"), ("/sorry/", "sorry 頁"),
-                 ("aria-label", "有 aria-label"))
-
-
-def page_hint(page) -> str:
-    """解析失敗的頁面摘要（大小、<title>、特徵字），給 log 判斷原因。頁面是 Google 的公開 HTML，
-    不含金鑰；只取標題前 60 字。"""
-    if not isinstance(page, str):
-        return f"非文字（{type(page).__name__}）"
-    low = page.lower()
-    title = ""
-    i = low.find("<title")
-    if i >= 0:
-        j, k = low.find(">", i), low.find("</title>", i)
-        if 0 <= j < k:
-            title = " ".join(page[j + 1:k].split())[:60]
-    marks = [name for key, name in _PAGE_MARKERS if key in low]
-    return f"{len(page):,} 字，標題「{title}」，特徵：{'、'.join(marks) or '無'}"
+# page_hint（解析不到航班時的頁面摘要）2026-12-13 搬到 brightdata_flights 共用，這裡 import 進來，
+# cd.page_hint 照舊可用。
 
 
 def _hours_since(now: datetime, stamp: str) -> float:

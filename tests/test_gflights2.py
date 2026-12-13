@@ -122,6 +122,15 @@ def test_allowance_is_capped_per_run_per_day_and_per_30_days(tmp_path):
     assert g2.Verifier(st, NOW + timedelta(days=25)).left == g2.PER_RUN_MAX
 
 
+def test_an_empty_result_is_not_retried(tmp_path):
+    """JSON API 的空結果就是沒有：不像 Bright Data 那樣同一輪重查，免得白花每月 150 次的額度。"""
+    st = Store(str(tmp_path / "prices.db"))
+    calls = []
+    v = g2.Verifier(st, NOW, fetcher=lambda *a: calls.append(a) or _body())
+    assert v.verify_alert("KHH", "NRT", DEP, RET, "FD") is None
+    assert len(calls) == 1 and v.stats["alert_retries"] == 0 and v.stats["errors"] == 1
+
+
 def test_check_records_google_rows_under_its_own_provider(tmp_path):
     st = Store(str(tmp_path / "prices.db"))
     v = g2.Verifier(st, NOW, fetcher=lambda *a: REAL)

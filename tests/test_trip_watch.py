@@ -122,6 +122,14 @@ def test_a_failed_fetch_is_retried_next_hour_and_counted_in_the_ledger(tmp_path)
     assert st.api_usage_since(bd.PROVIDER, "2026-11-27") == 3       # 三次都記進 Bright Data 帳本
 
 
+def test_an_unparsed_page_logs_its_title(tmp_path, caplog):
+    """log 附上頁面標題（2026-12-13 起）：分得出是 Google 驗證頁、同意頁還是改版。"""
+    st = Store(str(tmp_path / "p.db"))
+    with caplog.at_level("INFO"):
+        s = _run(st, NOW, "<html><head><title>Verifying...</title></head></html>", [])
+    assert s["errors"] == 1 and "標題「Verifying...」" in caplog.text
+
+
 def test_departed_trips_stop_and_results_never_reach_observations(tmp_path):
     st = Store(str(tmp_path / "p.db"))
     sent = []

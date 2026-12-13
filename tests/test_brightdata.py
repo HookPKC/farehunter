@@ -206,6 +206,88 @@ def test_a_page_without_itineraries_counts_as_an_error(tmp_path):
     assert v.stats["errors"] == 1 and v.stats["ok"] == 0
 
 
+#: 2026-12-11 起約三分之一的頁面是這種（ChocoData 的 log 看得到：約 8 萬字、標題「Verifying...」）
+VERIFYING = "<html><head><title>Verifying...</title></head><body>" + "x" * 50 + "</body></html>"
+
+
+def test_an_unparsed_page_logs_its_title(tmp_path, caplog):
+    """log 要分得出是驗證頁、同意頁還是改版：附上頁面標題與大小（跟 ChocoData 一樣）。"""
+    st = _store(tmp_path)
+    v = bd.Verifier(st, NOW, allowance=1, fetcher=lambda *a: VERIFYING)
+    with caplog.at_level("WARNING"):
+        assert v.check("TPE", "KIX", DEP, RET) is None
+    assert "no itineraries parsed" in caplog.text and "標題「Verifying...」" in caplog.text
+    assert v.last_unparsed
+
+
+def test_alert_verification_retries_once_after_an_unparsed_page(tmp_path):
+    """驗證頁跟查哪一趟無關：同一輪再查一次多半就拿到，這則警報才能用實價判斷。"""
+    st = _store(tmp_path)
+    pages = [VERIFYING, _page(_label("7,391", "Scoot"), _label("8,000", "Jetstar"))]
+    v = bd.Verifier(st, NOW, allowance=5, fetcher=lambda *a: pages.pop(0))
+    auth = v.verify_alert("TPE", "KIX", DEP, RET, "GK")
+    assert (auth.price, auth.carriers) == (8000.0, "GK")
+    assert v.stats["alerts_checked"] == 1 and v.stats["alert_retries"] == 1
+    assert v.stats["requests"] == 2 and v.stats["errors"] == 1 and v.stats["ok"] == 1
+    assert st.api_usage_since("brightdata", "2026-11-01") == 2          # 兩次都記帳
+    assert st.api_checked_since("brightdata", "TPE", "KIX", DEP, RET, "2026-11-01", parsed_only=True)
+
+
+def test_alert_verification_retries_at_most_once(tmp_path):
+    st = _store(tmp_path)
+    calls = []
+    v = bd.Verifier(st, NOW, allowance=5, fetcher=lambda *a: calls.append(a) or VERIFYING)
+    assert v.verify_alert("TPE", "KIX", DEP, RET, "GK") is None
+    assert len(calls) == 2 and v.stats["alert_retries"] == 1 and v.left == 3
+
+
+def test_no_retry_without_allowance_or_for_other_failures(tmp_path):
+    """額度用完不重查；HTTP 錯誤、逾時、頁面正常但沒有那家航空，重查也一樣，都不重查。"""
+    st = _store(tmp_path)
+    calls = []
+    v = bd.Verifier(st, NOW, allowance=1, fetcher=lambda *a: calls.append(a) or VERIFYING)
+    assert v.verify_alert("TPE", "KIX", DEP, RET, "GK") is None and len(calls) == 1
+    assert v.stats["alert_retries"] == 0
+
+    def boom(*a):
+        calls.append(a)
+        raise bd.BrightDataError("HTTP 502")
+
+    def hang(*a):
+        calls.append(a)
+        raise bd.BrightDataTimeout("transport: ReadTimeout")
+
+    def no_jetstar(*a):
+        calls.append(a)
+        return _page(_label("7,391", "Scoot"))
+
+    for fetcher in (boom, hang, no_jetstar):
+        calls.clear()
+        v = bd.Verifier(st, NOW, allowance=5, fetcher=fetcher)
+        assert v.verify_alert("TPE", "KIX", DEP, RET, "GK") is None
+        assert len(calls) == 1 and v.stats["alert_retries"] == 0, fetcher.__name__
+
+
+def test_the_sweep_does_not_retry_an_unparsed_page(tmp_path):
+    """巡檢重查跟改查另一趟花的額度一樣，沒有好處：只有警報驗證會重查，check() 本身不會。"""
+    st = _store(tmp_path)
+    calls = []
+    v = bd.Verifier(st, NOW, allowance=5, fetcher=lambda *a: calls.append(a) or VERIFYING)
+    assert v.check("TPE", "KIX", DEP, RET) is None
+    assert len(calls) == 1 and v.stats["alert_retries"] == 0
+
+
+def test_an_earlier_unparsed_page_does_not_trigger_a_later_retry(tmp_path):
+    """「上一次解析不到」只看這一次：前面巡檢碰到驗證頁，後面的警報驗證頁面正常、只是沒有那家
+    航空，不能被當成驗證頁而重查。"""
+    st = _store(tmp_path)
+    pages = [VERIFYING, _page(_label("7,391", "Scoot")), _page(_label("8,000", "Jetstar"))]
+    v = bd.Verifier(st, NOW, allowance=5, fetcher=lambda *a: pages.pop(0))
+    assert v.check("TPE", "NRT", DEP, RET) is None                     # 巡檢：驗證頁
+    assert v.verify_alert("TPE", "KIX", DEP, RET, "GK") is None        # 頁面正常、沒有捷星
+    assert v.stats["requests"] == 2 and v.stats["alert_retries"] == 0 and len(pages) == 1
+
+
 def test_a_run_stops_using_bright_data_when_its_time_budget_is_spent(tmp_path):
     """等待放寬到 120 秒後，連續逾時會逼近 job 的 30 分鐘上限；整輪有總時間上限。"""
     st = _store(tmp_path)

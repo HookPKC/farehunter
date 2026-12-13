@@ -200,6 +200,8 @@ class Verifier(bd.Verifier):
     provider = PROVIDER
     label = "google-flights2"
     parse = staticmethod(parse)
+    #: JSON API：空結果就是沒有，再查也一樣，而且每月只有 150 次——不重查（Bright Data 的是 1）
+    unparsed_retries = 0
 
     def _allowance(self) -> int:
         day = self.now.date()
