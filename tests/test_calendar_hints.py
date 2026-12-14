@@ -24,7 +24,7 @@ AT = NOW.isoformat(timespec="seconds")
 
 @pytest.fixture(autouse=True)
 def _picker_on(monkeypatch):
-    """這支多數測試測的是 Picker 打開時的行為；2026-12-14 起預設關閉（ch.ENABLED），
+    """這支多數測試測的是 Picker 打開時的行為：固定打開，不受 ch.ENABLED 預設值影響。
     關閉時的行為見檔尾。"""
     monkeypatch.setattr(ch, "ENABLED", True)
 
@@ -303,7 +303,7 @@ def test_a_broken_picker_does_not_stop_the_run(tmp_path, monkeypatch):
     assert summary["health"] is not None and summary["picker"]["errors"] == 1
 
 
-# ---- 關閉（2026-12-14 起）：不抓、不挑，巡檢照虎航官網線索 → 快取 → 固定日期 ----------
+# ---- 關閉（ENABLED＝False）：不抓、不挑，巡檢照虎航官網線索 → 快取 → 固定日期 -----------
 
 def _forbidden(*a, **k):
     raise AssertionError("Picker 關閉時不得連外")
