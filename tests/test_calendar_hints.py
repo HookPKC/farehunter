@@ -22,6 +22,13 @@ NOW = datetime(2026, 11, 16, 6, 17, tzinfo=timezone.utc)            # 週一
 AT = NOW.isoformat(timespec="seconds")
 
 
+@pytest.fixture(autouse=True)
+def _picker_on(monkeypatch):
+    """這支多數測試測的是 Picker 打開時的行為；2026-12-14 起預設關閉（ch.ENABLED），
+    關閉時的行為見檔尾。"""
+    monkeypatch.setattr(ch, "ENABLED", True)
+
+
 def _d(n):
     return (NOW.date() + timedelta(days=n)).isoformat()
 
@@ -294,3 +301,47 @@ def test_a_broken_picker_does_not_stop_the_run(tmp_path, monkeypatch):
 
     summary = _run(tmp_path, monkeypatch, boom)
     assert summary["health"] is not None and summary["picker"]["errors"] == 1
+
+
+# ---- 關閉（2026-12-14 起）：不抓、不挑，巡檢照虎航官網線索 → 快取 → 固定日期 ----------
+
+def _forbidden(*a, **k):
+    raise AssertionError("Picker 關閉時不得連外")
+
+
+def test_off_fetches_nothing_and_ignores_old_hints(tmp_path, monkeypatch):
+    monkeypatch.setattr(ch, "ENABLED", False)
+    st = _store(tmp_path)
+    stats = g2.refresh_hints(st, NOW, fetcher=_forbidden)
+    assert stats["skipped"] == "off" and stats["requests"] == 0 and stats["errors"] == 0
+    assert st.api_usage_since(g2.PROVIDER, "2026-11-01") == 0      # 不吃 google-flights2 額度
+    _hints(st, "KHH", "OKA", {30: 4000, 31: 4100})                  # 資料庫裡還留著舊線索
+    assert ch.pick(st, NOW, "KHH", "OKA") == []
+
+
+def test_off_sweeps_check_cache_and_fixed_dates_instead_of_hinted_days(tmp_path, monkeypatch):
+    monkeypatch.setattr(ch, "ENABLED", False)
+    anchor = bd.anchor_trips(NOW, 1)[0][0]
+    cache = [Offer("KHH", "OKA", _d(40), _d(45), 5500.0, "TWD", "IT", 0, "100")]
+    st = _store(tmp_path)
+    _hints(st, "KHH", "OKA", {30: 4000, 31: 4100})
+    asked = []
+    v = bd.Verifier(st, NOW, allowance=2, clock=lambda: 0.0,
+                    fetcher=lambda o, d, dep, ret: asked.append(dep) or _page())
+    v.hint_caps = {("KHH", "OKA"): 6500 * ch.CAP_RATIO}
+    v.sweep(cache, [("KHH", "OKA")])
+    assert asked == [_d(40), anchor] and v.stats.get("hinted", 0) == 0
+    st2 = Store(str(tmp_path / "c.db"))
+    _hints(st2, "KHH", "OKA", {30: 4000, 31: 4100})
+    asked2 = []
+    sw = cd.ColdSweeper(st2, NOW, left=1,
+                        fetcher=lambda o, d, dep, ret: asked2.append(dep) or _page())
+    sw.queues = lambda c, _q=sw.queues: {r: q for r, q in _q(c).items() if r == ("KHH", "OKA")}
+    sw.sweep(cache)
+    assert asked2 == [_d(40)] and sw.stats["hinted"] == 0
+
+
+def test_runner_with_picker_off_never_fetches_hints(tmp_path, monkeypatch):
+    monkeypatch.setattr(ch, "ENABLED", False)
+    summary = _run(tmp_path, monkeypatch, _forbidden)
+    assert summary["picker"]["skipped"] == "off" and summary["picker"]["requests"] == 0

@@ -133,8 +133,12 @@ def refresh_hints(store, now, *, fetcher=None) -> dict:
 
     哪一段該抓：那段日期裡、REFRESH_DAYS 天內抓到的線索不到一半。額度不夠（留給警報驗證）
     就不抓；失敗只記 log——線索過期後巡檢自然退回固定日期。
+    Picker 關閉（calendar_hints.ENABLED，2026-12-14 起）時不連外、不記用量，skipped 記 "off"。
     """
     stats = {"requests": 0, "ok": 0, "hints": 0, "errors": 0, "skipped": ""}
+    if not calendar_hints.ENABLED:
+        stats["skipped"] = "off"
+        return stats
     day = now.date()
     window = store.api_usage_since(PROVIDER, (day - timedelta(days=WINDOW_DAYS - 1)).isoformat())
     today = store.api_usage_since(PROVIDER, day.isoformat())

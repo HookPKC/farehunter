@@ -11,10 +11,18 @@ google-flights2 的 getCalendarPicker 一次回 62 天、每天一筆「出發�
   不可能便宜，不挑。
 
 這支只負責「挑」；抓取在 gflights2_flights.refresh_hints。
+
+**2026-12-14 起關閉**（ENABLED，ADR 0005）：同一段出發日期比，福岡、沖繩線索日的直飛沒有一趟低於
+門檻，冷門線警報幾乎都來自虎航官網線索、快取與固定日期。
 """
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+
+#: 總開關。2026-12-14 關閉：線索日常是虎航沒飛、直飛只剩傳統航空的日子（含轉機便宜≠直飛便宜）。
+#: 關閉時不抓 Picker（google-flights2 額度全留給警報驗證），pick 也不挑（資料庫裡的舊線索不用），
+#: 巡檢照「虎航官網線索 → 快取候選 → 固定日期」查。要再打開改成 True。
+ENABLED = False
 
 #: 抓 Picker 的航線。KHH-CTS 不抓：實測 4 天有 3 天是轉機價，挑出來多半白查。
 ROUTES = (("KHH", "OKA"), ("KHH", "NGO"), ("KHH", "FUK"))
@@ -45,7 +53,10 @@ def pick(store, now: datetime, origin: str, dest: str, *, avoid=frozenset(),
 
     avoid：最近查了卻沒有直飛的星期幾（0＝週一），那些日子的線索價是轉機價，不挑。
     cap：線索價上限（門檻 × CAP_RATIO）；沒給就不設上限。
+    關閉（ENABLED＝False）時一律回空。
     """
+    if not ENABLED:
+        return []
     earliest = (now.date() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
     since = (now - timedelta(days=STALE_DAYS)).isoformat(timespec="seconds")
     out = []
