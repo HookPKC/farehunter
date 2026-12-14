@@ -1,7 +1,7 @@
 {
  "schema": "fie-v2",
  "engine": "recommendation-engine-v1",
- "generated_at": "2026-12-14T07:19:57+00:00",
+ "generated_at": "2026-12-14T14:18:56+00:00",
  "weights": {
   "price": 0.35000000000000003,
   "duration": 0.15000000000000002,
@@ -19,7 +19,7 @@
    "route_stats": {
     "min": 10765.0,
     "median": 21122.0,
-    "n": 4587
+    "n": 4594
    },
    "best_option": {
     "price": 11828.0,
@@ -39,26 +39,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.845,
+    "score": 0.8412,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.55,
-     "freshness": 0.9249,
+     "freshness": 0.9062,
      "reliability": 0.8
     },
     "decision_score": 84,
     "subscores": {
      "price": 95,
-     "freshness": 92,
+     "freshness": 91,
      "duration": 50,
      "source_reliability": 80,
      "confidence": 84
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 44%，屬近期低點（價格 95）、直飛、飛行時間資料累積中、資料28 小時前由 Google Flights (Bright Data) 更新（新鮮度 92、來源可信度 80）。綜合決策分 84、信心 High。",
+    "explanation": "比中位價便宜 44%，屬近期低點（價格 95）、直飛、飛行時間資料累積中、資料35 小時前由 Google Flights (Bright Data) 更新（新鮮度 91、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -66,7 +66,7 @@
      "depart_date": "2027-01-08",
      "return_date": "2027-01-13",
      "observed_at": "2026-12-13T03:17:45+00:00",
-     "observed_age": "28 小時前",
+     "observed_age": "35 小時前",
      "ranking_rule": "FIE v1 · BEST · 綜合最高分",
      "weights": {
       "price": 0.4,
@@ -75,7 +75,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "value_option": {
@@ -96,26 +96,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.845,
+    "score": 0.8412,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.55,
-     "freshness": 0.9249,
+     "freshness": 0.9062,
      "reliability": 0.8
     },
     "decision_score": 84,
     "subscores": {
      "price": 95,
-     "freshness": 92,
+     "freshness": 91,
      "duration": 50,
      "source_reliability": 80,
      "confidence": 84
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 44%，屬近期低點（價格 95）、直飛、飛行時間資料累積中、資料28 小時前由 Google Flights (Bright Data) 更新（新鮮度 92、來源可信度 80）。綜合決策分 84、信心 High。",
+    "explanation": "比中位價便宜 44%，屬近期低點（價格 95）、直飛、飛行時間資料累積中、資料35 小時前由 Google Flights (Bright Data) 更新（新鮮度 91、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -123,7 +123,7 @@
      "depart_date": "2027-01-08",
      "return_date": "2027-01-13",
      "observed_at": "2026-12-13T03:17:45+00:00",
-     "observed_age": "28 小時前",
+     "observed_age": "35 小時前",
      "ranking_rule": "FIE v1 · VALUE · 高CP值",
      "weights": {
       "price": 0.4,
@@ -132,7 +132,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "fastest_option": {
@@ -153,26 +153,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.7424,
+    "score": 0.7386,
     "score_components": {
      "price": 0.7309,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.55,
-     "freshness": 0.5077,
+     "freshness": 0.489,
      "reliability": 0.8
     },
-    "decision_score": 68,
+    "decision_score": 67,
     "subscores": {
      "price": 49,
-     "freshness": 51,
+     "freshness": 49,
      "duration": 100,
      "source_reliability": 80,
      "confidence": 90
     },
     "stars": 3,
     "confidence": "High",
-    "explanation": "約在中位價（價格 49）、直飛、飛行 3h55m（時間 100）、資料7 天前由 Google Flights (SerpAPI) 更新（新鮮度 51、來源可信度 80）。綜合決策分 68、信心 High。",
+    "explanation": "約在中位價（價格 49）、直飛、飛行 3h55m（時間 100）、資料7 天前由 Google Flights (SerpAPI) 更新（新鮮度 49、來源可信度 80）。綜合決策分 67、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -189,7 +189,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "cheapest_option": {
@@ -210,26 +210,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.845,
+    "score": 0.8412,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.55,
-     "freshness": 0.9249,
+     "freshness": 0.9062,
      "reliability": 0.8
     },
     "decision_score": 84,
     "subscores": {
      "price": 95,
-     "freshness": 92,
+     "freshness": 91,
      "duration": 50,
      "source_reliability": 80,
      "confidence": 84
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 44%，屬近期低點（價格 95）、直飛、飛行時間資料累積中、資料28 小時前由 Google Flights (Bright Data) 更新（新鮮度 92、來源可信度 80）。綜合決策分 84、信心 High。",
+    "explanation": "比中位價便宜 44%，屬近期低點（價格 95）、直飛、飛行時間資料累積中、資料35 小時前由 Google Flights (Bright Data) 更新（新鮮度 91、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -237,7 +237,7 @@
      "depart_date": "2027-01-08",
      "return_date": "2027-01-13",
      "observed_at": "2026-12-13T03:17:45+00:00",
-     "observed_age": "28 小時前",
+     "observed_age": "35 小時前",
      "ranking_rule": "FIE v1 · CHEAPEST · 價格最低",
      "weights": {
       "price": 0.4,
@@ -246,7 +246,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "ranked_results": [
@@ -268,47 +268,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.845,
+     "score": 0.8412,
      "score_components": {
       "price": 1.0,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.9249,
+      "freshness": 0.9062,
       "reliability": 0.8
      },
      "decision_score": 84,
-     "stars": 4,
-     "confidence": "High"
-    },
-    {
-     "price": 13777.0,
-     "currency": "TWD",
-     "route": "KHH-CTS",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "SL"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-04",
-     "return_date": "2027-01-09",
-     "observed_at": "2026-12-11T07:17:46+00:00",
-     "link": "",
-     "provider": "chocodata",
-     "raw_quality_score": 0.7,
-     "score": 0.802,
-     "score_components": {
-      "price": 0.9446,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.55,
-      "freshness": 0.807,
-      "reliability": 0.8
-     },
-     "decision_score": 78,
      "stars": 4,
      "confidence": "High"
     },
@@ -330,13 +299,44 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.798,
+     "score": 0.7943,
      "score_components": {
       "price": 0.9484,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.7454,
+      "freshness": 0.7267,
+      "reliability": 0.8
+     },
+     "decision_score": 77,
+     "stars": 4,
+     "confidence": "High"
+    },
+    {
+     "price": 16009.0,
+     "currency": "TWD",
+     "route": "KHH-CTS",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "SL"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-04",
+     "return_date": "2027-01-09",
+     "observed_at": "2026-12-14T12:17:55+00:00",
+     "link": "",
+     "provider": "chocodata",
+     "raw_quality_score": 0.7,
+     "score": 0.8173,
+     "score_components": {
+      "price": 0.8812,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.55,
+      "freshness": 0.9946,
       "reliability": 0.8
      },
      "decision_score": 77,
@@ -361,13 +361,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.806,
+     "score": 0.8023,
      "score_components": {
       "price": 0.835,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9838,
+      "freshness": 0.9651,
       "reliability": 0.8
      },
      "decision_score": 74,
@@ -392,13 +392,13 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.7496,
+     "score": 0.7458,
      "score_components": {
       "price": 0.9263,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.5419,
+      "freshness": 0.5232,
       "reliability": 0.8
      },
      "decision_score": 72,
@@ -423,13 +423,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7583,
+     "score": 0.7545,
      "score_components": {
       "price": 0.8807,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.6651,
+      "freshness": 0.6464,
       "reliability": 0.8
      },
      "decision_score": 71,
@@ -454,16 +454,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7688,
+     "score": 0.765,
      "score_components": {
       "price": 0.7394,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.9999,
+      "freshness": 0.9812,
       "reliability": 0.8
      },
-     "decision_score": 68,
+     "decision_score": 67,
      "stars": 3,
      "confidence": "High"
     },
@@ -485,16 +485,16 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.7424,
+     "score": 0.7386,
      "score_components": {
       "price": 0.7309,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.5077,
+      "freshness": 0.489,
       "reliability": 0.8
      },
-     "decision_score": 68,
+     "decision_score": 67,
      "stars": 3,
      "confidence": "High"
     },
@@ -516,47 +516,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.727,
+     "score": 0.7232,
      "score_components": {
       "price": 0.7393,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.791,
+      "freshness": 0.7723,
       "reliability": 0.8
      },
      "decision_score": 64,
-     "stars": 3,
-     "confidence": "High"
-    },
-    {
-     "price": 21209.0,
-     "currency": "TWD",
-     "route": "KHH-CTS",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-14",
-     "return_date": "2027-01-19",
-     "observed_at": "2026-12-10T06:17:50+00:00",
-     "link": "",
-     "provider": "chocodata",
-     "raw_quality_score": 0.7,
-     "score": 0.7217,
-     "score_components": {
-      "price": 0.7334,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.7401,
-      "reliability": 0.8
-     },
-     "decision_score": 63,
      "stars": 3,
      "confidence": "High"
     },
@@ -578,16 +547,47 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7245,
+     "score": 0.7208,
      "score_components": {
       "price": 0.7308,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.7937,
+      "freshness": 0.775,
       "reliability": 0.8
      },
      "decision_score": 63,
+     "stars": 3,
+     "confidence": "High"
+    },
+    {
+     "price": 21209.0,
+     "currency": "TWD",
+     "route": "KHH-CTS",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-14",
+     "return_date": "2027-01-19",
+     "observed_at": "2026-12-10T06:17:50+00:00",
+     "link": "",
+     "provider": "chocodata",
+     "raw_quality_score": 0.7,
+     "score": 0.718,
+     "score_components": {
+      "price": 0.7334,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.7214,
+      "reliability": 0.8
+     },
+     "decision_score": 62,
      "stars": 3,
      "confidence": "High"
     },
@@ -609,13 +609,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7428,
+     "score": 0.7391,
      "score_components": {
       "price": 0.6651,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9651,
+      "freshness": 0.9464,
       "reliability": 0.8
      },
      "decision_score": 62,
@@ -640,13 +640,13 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.7312,
+     "score": 0.7275,
      "score_components": {
       "price": 0.6627,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.9463,
+      "freshness": 0.9276,
       "reliability": 0.8
      },
      "decision_score": 61,
@@ -671,16 +671,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7222,
+     "score": 0.7184,
      "score_components": {
       "price": 0.6399,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.941,
+      "freshness": 0.9223,
       "reliability": 0.8
      },
-     "decision_score": 60,
+     "decision_score": 59,
      "stars": 2,
      "confidence": "High"
     },
@@ -702,16 +702,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7304,
+     "score": 0.7267,
      "score_components": {
       "price": 0.6282,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9678,
+      "freshness": 0.9491,
       "reliability": 0.8
      },
-     "decision_score": 60,
+     "decision_score": 59,
      "stars": 2,
      "confidence": "High"
     },
@@ -733,18 +733,49 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6639,
+     "score": 0.6601,
      "score_components": {
       "price": 0.6968,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.5499,
+      "freshness": 0.5312,
       "reliability": 0.8
      },
-     "decision_score": 57,
+     "decision_score": 56,
      "stars": 2,
      "confidence": "Medium"
+    },
+    {
+     "price": 26895.0,
+     "currency": "TWD",
+     "route": "KHH-CTS",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "SL"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-29",
+     "return_date": "2027-02-03",
+     "observed_at": "2026-12-14T09:17:57+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.7074,
+     "score_components": {
+      "price": 0.5717,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.55,
+      "freshness": 0.9866,
+      "reliability": 0.8
+     },
+     "decision_score": 56,
+     "stars": 2,
+     "confidence": "High"
     },
     {
      "price": 19398.0,
@@ -795,13 +826,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6305,
+     "score": 0.6267,
      "score_components": {
       "price": 0.6794,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.3785,
+      "freshness": 0.3598,
       "reliability": 0.8
      },
      "decision_score": 52,
@@ -826,13 +857,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6733,
+     "score": 0.6696,
      "score_components": {
       "price": 0.56,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.8017,
+      "freshness": 0.783,
       "reliability": 0.8
      },
      "decision_score": 52,
@@ -857,18 +888,80 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6204,
+     "score": 0.6167,
      "score_components": {
       "price": 0.64,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.432,
+      "freshness": 0.4133,
       "reliability": 0.8
      },
-     "decision_score": 51,
+     "decision_score": 50,
      "stars": 2,
      "confidence": "Medium"
+    },
+    {
+     "price": 29809.0,
+     "currency": "TWD",
+     "route": "KHH-CTS",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-03-06",
+     "return_date": "2027-03-11",
+     "observed_at": "2026-12-14T11:17:47+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.6865,
+     "score_components": {
+      "price": 0.4889,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.9919,
+      "reliability": 0.8
+     },
+     "decision_score": 50,
+     "stars": 2,
+     "confidence": "High"
+    },
+    {
+     "price": 29809.0,
+     "currency": "TWD",
+     "route": "KHH-CTS",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-02-25",
+     "return_date": "2027-03-02",
+     "observed_at": "2026-12-14T10:17:50+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.686,
+     "score_components": {
+      "price": 0.4889,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.9892,
+      "reliability": 0.8
+     },
+     "decision_score": 50,
+     "stars": 2,
+     "confidence": "High"
     },
     {
      "price": 22206.0,
@@ -919,18 +1012,18 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6358,
+     "score": 0.6321,
      "score_components": {
       "price": 0.56,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.6142,
+      "freshness": 0.5955,
       "reliability": 0.8
      },
-     "decision_score": 49,
+     "decision_score": 48,
      "stars": 2,
-     "confidence": "High"
+     "confidence": "Medium"
     },
     {
      "price": 30095.0,
@@ -950,16 +1043,16 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.6531,
+     "score": 0.6493,
      "score_components": {
       "price": 0.4808,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.874,
+      "freshness": 0.8553,
       "reliability": 0.8
      },
-     "decision_score": 48,
+     "decision_score": 47,
      "stars": 2,
      "confidence": "High"
     },
@@ -981,13 +1074,44 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6648,
+     "score": 0.6611,
      "score_components": {
       "price": 0.4576,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9383,
+      "freshness": 0.9196,
+      "reliability": 0.8
+     },
+     "decision_score": 47,
+     "stars": 2,
+     "confidence": "High"
+    },
+    {
+     "price": 32495.0,
+     "currency": "TWD",
+     "route": "KHH-CTS",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "SL"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-20",
+     "return_date": "2027-01-25",
+     "observed_at": "2026-12-14T08:17:50+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.6512,
+     "score_components": {
+      "price": 0.4126,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.55,
+      "freshness": 0.9839,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -1012,49 +1136,18 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5607,
+     "score": 0.557,
      "score_components": {
       "price": 0.1295,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9919,
+      "freshness": 0.9732,
       "reliability": 0.8
      },
      "decision_score": 47,
      "stars": 2,
      "confidence": "High"
-    },
-    {
-     "price": 27409.0,
-     "currency": "TWD",
-     "route": "KHH-CTS",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-25",
-     "return_date": "2027-03-02",
-     "observed_at": "2026-12-06T11:17:54+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.6113,
-     "score_components": {
-      "price": 0.5571,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.4963,
-      "reliability": 0.8
-     },
-     "decision_score": 46,
-     "stars": 2,
-     "confidence": "Medium"
     },
     {
      "price": 32309.0,
@@ -1074,13 +1167,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6498,
+     "score": 0.6461,
      "score_components": {
       "price": 0.4178,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9329,
+      "freshness": 0.9142,
       "reliability": 0.8
      },
      "decision_score": 46,
@@ -1136,13 +1229,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6418,
+     "score": 0.638,
      "score_components": {
       "price": 0.4377,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.858,
+      "freshness": 0.8392,
       "reliability": 0.8
      },
      "decision_score": 45,
@@ -1167,17 +1260,17 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5501,
+     "score": 0.5464,
      "score_components": {
       "price": 0.162,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.882,
+      "freshness": 0.8633,
       "reliability": 0.8
      },
      "decision_score": 45,
-     "stars": 2,
+     "stars": 1,
      "confidence": "High"
     },
     {
@@ -1198,13 +1291,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5197,
+     "score": 0.516,
      "score_components": {
       "price": 0.1165,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.8097,
+      "freshness": 0.791,
       "reliability": 0.8
      },
      "decision_score": 44,
@@ -1322,44 +1415,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5317,
+     "score": 0.528,
      "score_components": {
       "price": 0.2274,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.6758,
-      "reliability": 0.8
-     },
-     "decision_score": 42,
-     "stars": 1,
-     "confidence": "High"
-    },
-    {
-     "price": 32499.0,
-     "currency": "TWD",
-     "route": "KHH-CTS",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "SL"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-20",
-     "return_date": "2027-01-25",
-     "observed_at": "2026-12-09T03:18:00+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.5879,
-     "score_components": {
-      "price": 0.4124,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.55,
-      "freshness": 0.6678,
+      "freshness": 0.6571,
       "reliability": 0.8
      },
      "decision_score": 41,
@@ -1384,18 +1446,18 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5392,
+     "score": 0.5355,
      "score_components": {
       "price": 0.3101,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.6035,
+      "freshness": 0.5848,
       "reliability": 0.8
      },
      "decision_score": 40,
      "stars": 1,
-     "confidence": "High"
+     "confidence": "Medium"
     },
     {
      "price": 36209.0,
@@ -1415,47 +1477,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5323,
+     "score": 0.5285,
      "score_components": {
       "price": 0.307,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.5392,
+      "freshness": 0.5205,
       "reliability": 0.8
      },
      "decision_score": 39,
-     "stars": 1,
-     "confidence": "Medium"
-    },
-    {
-     "price": 33310.0,
-     "currency": "TWD",
-     "route": "KHH-CTS",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-29",
-     "return_date": "2027-02-03",
-     "observed_at": "2026-12-06T04:17:47+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.5488,
-     "score_components": {
-      "price": 0.3894,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.4776,
-      "reliability": 0.8
-     },
-     "decision_score": 38,
      "stars": 1,
      "confidence": "Medium"
     },
@@ -1539,16 +1570,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.519,
+     "score": 0.5153,
      "score_components": {
       "price": 0.3671,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.4026,
+      "freshness": 0.3839,
       "reliability": 0.8
      },
-     "decision_score": 37,
+     "decision_score": 36,
      "stars": 1,
      "confidence": "Medium"
     },
@@ -1570,16 +1601,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.3981,
+     "score": 0.3943,
      "score_components": {
       "price": 0.0,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.4053,
+      "freshness": 0.3866,
       "reliability": 0.8
      },
-     "decision_score": 37,
+     "decision_score": 36,
      "stars": 1,
      "confidence": "Medium"
     },
@@ -1611,37 +1642,6 @@
       "reliability": 0.8
      },
      "decision_score": 35,
-     "stars": 1,
-     "confidence": "Medium"
-    },
-    {
-     "price": 29811.0,
-     "currency": "TWD",
-     "route": "KHH-CTS",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-03-06",
-     "return_date": "2027-03-11",
-     "observed_at": "2026-11-14T08:17:36+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.5081,
-     "score_components": {
-      "price": 0.4888,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.1,
-      "reliability": 0.8
-     },
-     "decision_score": 34,
      "stars": 1,
      "confidence": "Medium"
     },
@@ -1810,10 +1810,10 @@
    "route_stats": {
     "min": 6181.0,
     "median": 17097.0,
-    "n": 12760
+    "n": 12783
    },
    "best_option": {
-    "price": 9280.0,
+    "price": 7980.0,
     "currency": "TWD",
     "route": "KHH-FUK",
     "source": "google",
@@ -1825,39 +1825,39 @@
     "departure_time": null,
     "arrival_time": null,
     "depart_date": "2027-01-06",
-    "return_date": "2027-01-15",
-    "observed_at": "2026-12-14T01:17:51+00:00",
+    "return_date": "2027-01-08",
+    "observed_at": "2026-12-14T10:17:50+00:00",
     "link": "",
     "provider": "chocodata",
     "raw_quality_score": 0.7,
-    "score": 0.8638,
+    "score": 0.8648,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.62,
-     "freshness": 0.9838,
+     "freshness": 0.9892,
      "reliability": 0.8
     },
-    "decision_score": 81,
+    "decision_score": 84,
     "subscores": {
-     "price": 86,
-     "freshness": 98,
+     "price": 92,
+     "freshness": 99,
      "duration": 50,
      "source_reliability": 80,
      "confidence": 86
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 46%，屬近期低點（價格 86）、直飛、飛行時間資料累積中、資料6 小時前由 Google Flights (ChocoData) 更新（新鮮度 98、來源可信度 80）。綜合決策分 81、信心 High。",
+    "explanation": "比中位價便宜 53%，屬近期低點（價格 92）、直飛、飛行時間資料累積中、資料4 小時前由 Google Flights (ChocoData) 更新（新鮮度 99、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (ChocoData)",
      "source": "google",
      "provider": "chocodata",
      "depart_date": "2027-01-06",
-     "return_date": "2027-01-15",
-     "observed_at": "2026-12-14T01:17:51+00:00",
-     "observed_age": "6 小時前",
+     "return_date": "2027-01-08",
+     "observed_at": "2026-12-14T10:17:50+00:00",
+     "observed_age": "4 小時前",
      "ranking_rule": "FIE v1 · BEST · 綜合最高分",
      "weights": {
       "price": 0.4,
@@ -1866,11 +1866,11 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "value_option": {
-    "price": 9280.0,
+    "price": 7980.0,
     "currency": "TWD",
     "route": "KHH-FUK",
     "source": "google",
@@ -1882,39 +1882,39 @@
     "departure_time": null,
     "arrival_time": null,
     "depart_date": "2027-01-06",
-    "return_date": "2027-01-15",
-    "observed_at": "2026-12-14T01:17:51+00:00",
+    "return_date": "2027-01-08",
+    "observed_at": "2026-12-14T10:17:50+00:00",
     "link": "",
     "provider": "chocodata",
     "raw_quality_score": 0.7,
-    "score": 0.8638,
+    "score": 0.8648,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.62,
-     "freshness": 0.9838,
+     "freshness": 0.9892,
      "reliability": 0.8
     },
-    "decision_score": 81,
+    "decision_score": 84,
     "subscores": {
-     "price": 86,
-     "freshness": 98,
+     "price": 92,
+     "freshness": 99,
      "duration": 50,
      "source_reliability": 80,
      "confidence": 86
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 46%，屬近期低點（價格 86）、直飛、飛行時間資料累積中、資料6 小時前由 Google Flights (ChocoData) 更新（新鮮度 98、來源可信度 80）。綜合決策分 81、信心 High。",
+    "explanation": "比中位價便宜 53%，屬近期低點（價格 92）、直飛、飛行時間資料累積中、資料4 小時前由 Google Flights (ChocoData) 更新（新鮮度 99、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (ChocoData)",
      "source": "google",
      "provider": "chocodata",
      "depart_date": "2027-01-06",
-     "return_date": "2027-01-15",
-     "observed_at": "2026-12-14T01:17:51+00:00",
-     "observed_age": "6 小時前",
+     "return_date": "2027-01-08",
+     "observed_at": "2026-12-14T10:17:50+00:00",
+     "observed_age": "4 小時前",
      "ranking_rule": "FIE v1 · VALUE · 高CP值",
      "weights": {
       "price": 0.4,
@@ -1923,7 +1923,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "fastest_option": {
@@ -1944,9 +1944,9 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.7367,
+    "score": 0.7249,
     "score_components": {
-     "price": 0.9276,
+     "price": 0.894,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.62,
@@ -1980,11 +1980,11 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "cheapest_option": {
-    "price": 9280.0,
+    "price": 7980.0,
     "currency": "TWD",
     "route": "KHH-FUK",
     "source": "google",
@@ -1996,39 +1996,39 @@
     "departure_time": null,
     "arrival_time": null,
     "depart_date": "2027-01-06",
-    "return_date": "2027-01-15",
-    "observed_at": "2026-12-14T01:17:51+00:00",
+    "return_date": "2027-01-08",
+    "observed_at": "2026-12-14T10:17:50+00:00",
     "link": "",
     "provider": "chocodata",
     "raw_quality_score": 0.7,
-    "score": 0.8638,
+    "score": 0.8648,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.62,
-     "freshness": 0.9838,
+     "freshness": 0.9892,
      "reliability": 0.8
     },
-    "decision_score": 81,
+    "decision_score": 84,
     "subscores": {
-     "price": 86,
-     "freshness": 98,
+     "price": 92,
+     "freshness": 99,
      "duration": 50,
      "source_reliability": 80,
      "confidence": 86
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 46%，屬近期低點（價格 86）、直飛、飛行時間資料累積中、資料6 小時前由 Google Flights (ChocoData) 更新（新鮮度 98、來源可信度 80）。綜合決策分 81、信心 High。",
+    "explanation": "比中位價便宜 53%，屬近期低點（價格 92）、直飛、飛行時間資料累積中、資料4 小時前由 Google Flights (ChocoData) 更新（新鮮度 99、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (ChocoData)",
      "source": "google",
      "provider": "chocodata",
      "depart_date": "2027-01-06",
-     "return_date": "2027-01-15",
-     "observed_at": "2026-12-14T01:17:51+00:00",
-     "observed_age": "6 小時前",
+     "return_date": "2027-01-08",
+     "observed_at": "2026-12-14T10:17:50+00:00",
+     "observed_age": "4 小時前",
      "ranking_rule": "FIE v1 · CHEAPEST · 價格最低",
      "weights": {
       "price": 0.4,
@@ -2037,12 +2037,12 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "ranked_results": [
     {
-     "price": 9280.0,
+     "price": 7980.0,
      "currency": "TWD",
      "route": "KHH-FUK",
      "source": "google",
@@ -2054,21 +2054,21 @@
      "departure_time": null,
      "arrival_time": null,
      "depart_date": "2027-01-06",
-     "return_date": "2027-01-15",
-     "observed_at": "2026-12-14T01:17:51+00:00",
+     "return_date": "2027-01-08",
+     "observed_at": "2026-12-14T10:17:50+00:00",
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.8638,
+     "score": 0.8648,
      "score_components": {
       "price": 1.0,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9838,
+      "freshness": 0.9892,
       "reliability": 0.8
      },
-     "decision_score": 81,
+     "decision_score": 84,
      "stars": 4,
      "confidence": "High"
     },
@@ -2090,13 +2090,13 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.8573,
+     "score": 0.8409,
      "score_components": {
-      "price": 1.0,
+      "price": 0.9637,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9517,
+      "freshness": 0.933,
       "reliability": 0.8
      },
      "decision_score": 81,
@@ -2104,7 +2104,7 @@
      "confidence": "High"
     },
     {
-     "price": 9519.0,
+     "price": 9499.0,
      "currency": "TWD",
      "route": "KHH-FUK",
      "source": "google",
@@ -2117,17 +2117,48 @@
      "arrival_time": null,
      "depart_date": "2027-02-24",
      "return_date": "2027-03-02",
-     "observed_at": "2026-12-13T05:18:08+00:00",
+     "observed_at": "2026-12-14T13:17:45+00:00",
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8506,
+     "score": 0.8516,
      "score_components": {
-      "price": 0.9931,
+      "price": 0.9576,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9303,
+      "freshness": 0.9973,
+      "reliability": 0.8
+     },
+     "decision_score": 81,
+     "stars": 4,
+     "confidence": "High"
+    },
+    {
+     "price": 10180.0,
+     "currency": "TWD",
+     "route": "KHH-FUK",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-15",
+     "return_date": "2027-01-20",
+     "observed_at": "2026-12-14T11:17:47+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.8439,
+     "score_components": {
+      "price": 0.9386,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.9919,
       "reliability": 0.8
      },
      "decision_score": 80,
@@ -2152,16 +2183,47 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8448,
+     "score": 0.829,
      "score_components": {
-      "price": 0.9535,
+      "price": 0.919,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9704,
+      "freshness": 0.9517,
       "reliability": 0.8
      },
      "decision_score": 78,
+     "stars": 4,
+     "confidence": "High"
+    },
+    {
+     "price": 11581.0,
+     "currency": "TWD",
+     "route": "KHH-FUK",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-12",
+     "return_date": "2027-01-17",
+     "observed_at": "2026-12-14T13:17:45+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.8313,
+     "score_components": {
+      "price": 0.8996,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.9973,
+      "reliability": 0.8
+     },
+     "decision_score": 77,
      "stars": 4,
      "confidence": "High"
     },
@@ -2183,47 +2245,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8128,
+     "score": 0.7975,
      "score_components": {
-      "price": 0.9141,
+      "price": 0.8809,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.8794,
+      "freshness": 0.8607,
       "reliability": 0.8
      },
      "decision_score": 74,
-     "stars": 3,
-     "confidence": "High"
-    },
-    {
-     "price": 14180.0,
-     "currency": "TWD",
-     "route": "KHH-FUK",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-15",
-     "return_date": "2027-01-20",
-     "observed_at": "2026-12-13T09:17:45+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.8056,
-     "score_components": {
-      "price": 0.8582,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.941,
-      "reliability": 0.8
-     },
-     "decision_score": 72,
      "stars": 3,
      "confidence": "High"
     },
@@ -2245,9 +2276,9 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.7367,
+     "score": 0.7249,
      "score_components": {
-      "price": 0.9276,
+      "price": 0.894,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.62,
@@ -2276,47 +2307,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8094,
+     "score": 0.795,
      "score_components": {
-      "price": 0.84,
+      "price": 0.8095,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9919,
+      "freshness": 0.9732,
       "reliability": 0.8
      },
      "decision_score": 71,
-     "stars": 3,
-     "confidence": "High"
-    },
-    {
-     "price": 12079.0,
-     "currency": "TWD",
-     "route": "KHH-FUK",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-12",
-     "return_date": "2027-01-17",
-     "observed_at": "2026-12-08T11:17:51+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.7636,
-     "score_components": {
-      "price": 0.919,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.6249,
-      "reliability": 0.8
-     },
-     "decision_score": 70,
      "stars": 3,
      "confidence": "High"
     },
@@ -2338,9 +2338,9 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.728,
+     "score": 0.7166,
      "score_components": {
-      "price": 0.9029,
+      "price": 0.8702,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.62,
@@ -2369,13 +2369,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.7716,
+     "score": 0.7578,
      "score_components": {
-      "price": 0.7945,
+      "price": 0.7657,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.5077,
+      "freshness": 0.489,
       "reliability": 0.8
      },
      "decision_score": 69,
@@ -2400,13 +2400,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7332,
+     "score": 0.7178,
      "score_components": {
-      "price": 0.9176,
+      "price": 0.8844,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.4749,
+      "freshness": 0.4562,
       "reliability": 0.8
      },
      "decision_score": 67,
@@ -2431,13 +2431,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7681,
+     "score": 0.7544,
      "score_components": {
-      "price": 0.7849,
+      "price": 0.7565,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.732,
+      "freshness": 0.7133,
       "reliability": 0.8
      },
      "decision_score": 63,
@@ -2462,13 +2462,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7479,
+     "score": 0.7339,
      "score_components": {
-      "price": 0.8114,
+      "price": 0.782,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.5847,
+      "freshness": 0.566,
       "reliability": 0.8
      },
      "decision_score": 62,
@@ -2493,18 +2493,18 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7481,
+     "score": 0.7342,
      "score_components": {
-      "price": 0.8006,
+      "price": 0.7716,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.9,
-      "freshness": 0.6142,
+      "freshness": 0.5955,
       "reliability": 0.8
      },
      "decision_score": 62,
      "stars": 3,
-     "confidence": "High"
+     "confidence": "Medium"
     },
     {
      "price": 17335.0,
@@ -2524,13 +2524,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7645,
+     "score": 0.751,
      "score_components": {
-      "price": 0.7669,
+      "price": 0.7391,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.7454,
+      "freshness": 0.7267,
       "reliability": 0.8
      },
      "decision_score": 62,
@@ -2555,9 +2555,9 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.6627,
+     "score": 0.6509,
      "score_components": {
-      "price": 0.9305,
+      "price": 0.8968,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
@@ -2586,9 +2586,9 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6471,
+     "score": 0.6358,
      "score_components": {
-      "price": 0.8859,
+      "price": 0.8537,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
@@ -2598,37 +2598,6 @@
      "decision_score": 58,
      "stars": 2,
      "confidence": "Medium"
-    },
-    {
-     "price": 20358.0,
-     "currency": "TWD",
-     "route": "KHH-FUK",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "BR"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-18",
-     "return_date": "2027-01-23",
-     "observed_at": "2026-12-08T08:17:46+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.7082,
-     "score_components": {
-      "price": 0.6794,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.92,
-      "freshness": 0.6169,
-      "reliability": 0.8
-     },
-     "decision_score": 55,
-     "stars": 2,
-     "confidence": "High"
     },
     {
      "price": 20580.0,
@@ -2648,13 +2617,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6898,
+     "score": 0.6776,
      "score_components": {
-      "price": 0.673,
+      "price": 0.6486,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.6865,
+      "freshness": 0.6678,
       "reliability": 0.8
      },
      "decision_score": 55,
@@ -2679,9 +2648,9 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6529,
+     "score": 0.6425,
      "score_components": {
-      "price": 0.8227,
+      "price": 0.7928,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.9,
@@ -2710,13 +2679,44 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.6233,
+     "score": 0.6129,
      "score_components": {
-      "price": 0.8179,
+      "price": 0.7883,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
       "freshness": 0.1,
+      "reliability": 0.8
+     },
+     "decision_score": 54,
+     "stars": 2,
+     "confidence": "Medium"
+    },
+    {
+     "price": 20358.0,
+     "currency": "TWD",
+     "route": "KHH-FUK",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "BR"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-18",
+     "return_date": "2027-01-23",
+     "observed_at": "2026-12-08T08:17:46+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.6958,
+     "score_components": {
+      "price": 0.6548,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.92,
+      "freshness": 0.5982,
       "reliability": 0.8
      },
      "decision_score": 54,
@@ -2741,16 +2741,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6275,
+     "score": 0.6137,
      "score_components": {
-      "price": 0.7948,
+      "price": 0.766,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.1615,
+      "freshness": 0.1428,
       "reliability": 0.8
      },
-     "decision_score": 54,
+     "decision_score": 53,
      "stars": 2,
      "confidence": "Medium"
     },
@@ -2772,9 +2772,9 @@
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.6186,
+     "score": 0.6075,
      "score_components": {
-      "price": 0.8761,
+      "price": 0.8443,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
@@ -2803,13 +2803,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.691,
+     "score": 0.68,
      "score_components": {
-      "price": 0.5738,
+      "price": 0.553,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.866,
+      "freshness": 0.8473,
       "reliability": 0.8
      },
      "decision_score": 52,
@@ -2834,13 +2834,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6624,
+     "score": 0.6497,
      "score_components": {
-      "price": 0.7047,
+      "price": 0.6792,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.3437,
+      "freshness": 0.3249,
       "reliability": 0.8
      },
      "decision_score": 51,
@@ -2865,9 +2865,9 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6267,
+     "score": 0.6173,
      "score_components": {
-      "price": 0.7421,
+      "price": 0.7152,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
@@ -2896,13 +2896,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6347,
+     "score": 0.6218,
      "score_components": {
-      "price": 0.7268,
+      "price": 0.7004,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.1669,
+      "freshness": 0.1482,
       "reliability": 0.8
      },
      "decision_score": 49,
@@ -2927,9 +2927,9 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.6178,
+     "score": 0.6087,
      "score_components": {
-      "price": 0.7166,
+      "price": 0.6906,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
@@ -2958,13 +2958,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6417,
+     "score": 0.6295,
      "score_components": {
-      "price": 0.6655,
+      "price": 0.6414,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.3088,
+      "freshness": 0.2901,
       "reliability": 0.8
      },
      "decision_score": 48,
@@ -2989,44 +2989,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6703,
+     "score": 0.6594,
      "score_components": {
-      "price": 0.5601,
+      "price": 0.5398,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.9,
-      "freshness": 0.6463,
-      "reliability": 0.8
-     },
-     "decision_score": 48,
-     "stars": 2,
-     "confidence": "High"
-    },
-    {
-     "price": 33119.0,
-     "currency": "TWD",
-     "route": "KHH-FUK",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-20",
-     "return_date": "2027-01-25",
-     "observed_at": "2026-12-13T13:17:42+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.6159,
-     "score_components": {
-      "price": 0.3101,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.9517,
+      "freshness": 0.6276,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -3051,16 +3020,47 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5472,
+     "score": 0.5432,
      "score_components": {
-      "price": 0.0174,
+      "price": 0.0167,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.9704,
+      "freshness": 0.9517,
       "reliability": 0.8
      },
      "decision_score": 47,
+     "stars": 2,
+     "confidence": "High"
+    },
+    {
+     "price": 33119.0,
+     "currency": "TWD",
+     "route": "KHH-FUK",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-20",
+     "return_date": "2027-01-25",
+     "observed_at": "2026-12-13T13:17:42+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.6082,
+     "score_components": {
+      "price": 0.2989,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.933,
+      "reliability": 0.8
+     },
+     "decision_score": 46,
      "stars": 2,
      "confidence": "High"
     },
@@ -3082,9 +3082,9 @@
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.6105,
+     "score": 0.6008,
      "score_components": {
-      "price": 0.7673,
+      "price": 0.7395,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
@@ -3113,13 +3113,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5202,
+     "score": 0.5165,
      "score_components": {
       "price": 0.0,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.866,
+      "freshness": 0.8473,
       "reliability": 0.8
      },
      "decision_score": 45,
@@ -3144,13 +3144,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6534,
+     "score": 0.6444,
      "score_components": {
-      "price": 0.4143,
+      "price": 0.3992,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.807,
+      "freshness": 0.7883,
       "reliability": 0.8
      },
      "decision_score": 44,
@@ -3175,13 +3175,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.597,
+     "score": 0.5901,
      "score_components": {
-      "price": 0.2501,
+      "price": 0.241,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.8124,
+      "freshness": 0.7937,
       "reliability": 0.8
      },
      "decision_score": 44,
@@ -3206,13 +3206,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5906,
+     "score": 0.5834,
      "score_components": {
-      "price": 0.2684,
+      "price": 0.2587,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.7481,
+      "freshness": 0.7294,
       "reliability": 0.8
      },
      "decision_score": 43,
@@ -3237,9 +3237,9 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5836,
+     "score": 0.5757,
      "score_components": {
-      "price": 0.6187,
+      "price": 0.5963,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
@@ -3268,13 +3268,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5534,
+     "score": 0.5424,
      "score_components": {
-      "price": 0.5725,
+      "price": 0.5517,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.1803,
+      "freshness": 0.1616,
       "reliability": 0.8
      },
      "decision_score": 40,
@@ -3299,9 +3299,9 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.5723,
+     "score": 0.5649,
      "score_components": {
-      "price": 0.5866,
+      "price": 0.5654,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
@@ -3330,13 +3330,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5831,
+     "score": 0.5743,
      "score_components": {
-      "price": 0.4002,
+      "price": 0.3857,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
-      "freshness": 0.4803,
+      "freshness": 0.4616,
       "reliability": 0.8
      },
      "decision_score": 38,
@@ -3361,13 +3361,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5498,
+     "score": 0.5409,
      "score_components": {
-      "price": 0.4041,
+      "price": 0.3894,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.9,
-      "freshness": 0.3169,
+      "freshness": 0.2982,
       "reliability": 0.8
      },
      "decision_score": 35,
@@ -3392,9 +3392,9 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5331,
+     "score": 0.5271,
      "score_components": {
-      "price": 0.4745,
+      "price": 0.4573,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
@@ -3423,9 +3423,9 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.449,
+     "score": 0.4449,
      "score_components": {
-      "price": 0.3199,
+      "price": 0.3083,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
@@ -3454,9 +3454,9 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.456,
+     "score": 0.4527,
      "score_components": {
-      "price": 0.2542,
+      "price": 0.245,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
@@ -3485,9 +3485,9 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.4543,
+     "score": 0.4511,
      "score_components": {
-      "price": 0.2493,
+      "price": 0.2403,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
@@ -3516,9 +3516,9 @@
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.5245,
+     "score": 0.5178,
      "score_components": {
-      "price": 0.5272,
+      "price": 0.5081,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.9,
@@ -3547,9 +3547,9 @@
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.428,
+     "score": 0.4249,
      "score_components": {
-      "price": 0.2457,
+      "price": 0.2368,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.92,
@@ -3570,7 +3570,7 @@
    "route_stats": {
     "min": 6063.0,
     "median": 9971.0,
-    "n": 30625
+    "n": 30631
    },
    "best_option": {
     "price": 8110.0,
@@ -3590,26 +3590,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.8967,
+    "score": 0.8929,
     "score_components": {
      "price": 1.0,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.6,
-     "freshness": 0.7833,
+     "freshness": 0.7646,
      "reliability": 0.8
     },
-    "decision_score": 83,
+    "decision_score": 82,
     "subscores": {
      "price": 74,
-     "freshness": 78,
+     "freshness": 76,
      "duration": 100,
      "source_reliability": 80,
-     "confidence": 96
+     "confidence": 95
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 19%，屬近期低點（價格 74）、直飛、飛行 2h45m（時間 100）、資料3 天前由 Google Flights (SerpAPI) 更新（新鮮度 78、來源可信度 80）。綜合決策分 83、信心 High。",
+    "explanation": "比中位價便宜 19%，屬近期低點（價格 74）、直飛、飛行 2h45m（時間 100）、資料3 天前由 Google Flights (SerpAPI) 更新（新鮮度 76、來源可信度 80）。綜合決策分 82、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -3626,7 +3626,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "value_option": {
@@ -3647,26 +3647,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.8967,
+    "score": 0.8929,
     "score_components": {
      "price": 1.0,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.6,
-     "freshness": 0.7833,
+     "freshness": 0.7646,
      "reliability": 0.8
     },
-    "decision_score": 83,
+    "decision_score": 82,
     "subscores": {
      "price": 74,
-     "freshness": 78,
+     "freshness": 76,
      "duration": 100,
      "source_reliability": 80,
-     "confidence": 96
+     "confidence": 95
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 19%，屬近期低點（價格 74）、直飛、飛行 2h45m（時間 100）、資料3 天前由 Google Flights (SerpAPI) 更新（新鮮度 78、來源可信度 80）。綜合決策分 83、信心 High。",
+    "explanation": "比中位價便宜 19%，屬近期低點（價格 74）、直飛、飛行 2h45m（時間 100）、資料3 天前由 Google Flights (SerpAPI) 更新（新鮮度 76、來源可信度 80）。綜合決策分 82、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -3683,7 +3683,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "fastest_option": {
@@ -3704,26 +3704,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.8967,
+    "score": 0.8929,
     "score_components": {
      "price": 1.0,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.6,
-     "freshness": 0.7833,
+     "freshness": 0.7646,
      "reliability": 0.8
     },
-    "decision_score": 83,
+    "decision_score": 82,
     "subscores": {
      "price": 74,
-     "freshness": 78,
+     "freshness": 76,
      "duration": 100,
      "source_reliability": 80,
-     "confidence": 96
+     "confidence": 95
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 19%，屬近期低點（價格 74）、直飛、飛行 2h45m（時間 100）、資料3 天前由 Google Flights (SerpAPI) 更新（新鮮度 78、來源可信度 80）。綜合決策分 83、信心 High。",
+    "explanation": "比中位價便宜 19%，屬近期低點（價格 74）、直飛、飛行 2h45m（時間 100）、資料3 天前由 Google Flights (SerpAPI) 更新（新鮮度 76、來源可信度 80）。綜合決策分 82、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -3740,7 +3740,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "cheapest_option": {
@@ -3761,26 +3761,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.8967,
+    "score": 0.8929,
     "score_components": {
      "price": 1.0,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.6,
-     "freshness": 0.7833,
+     "freshness": 0.7646,
      "reliability": 0.8
     },
-    "decision_score": 83,
+    "decision_score": 82,
     "subscores": {
      "price": 74,
-     "freshness": 78,
+     "freshness": 76,
      "duration": 100,
      "source_reliability": 80,
-     "confidence": 96
+     "confidence": 95
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 19%，屬近期低點（價格 74）、直飛、飛行 2h45m（時間 100）、資料3 天前由 Google Flights (SerpAPI) 更新（新鮮度 78、來源可信度 80）。綜合決策分 83、信心 High。",
+    "explanation": "比中位價便宜 19%，屬近期低點（價格 74）、直飛、飛行 2h45m（時間 100）、資料3 天前由 Google Flights (SerpAPI) 更新（新鮮度 76、來源可信度 80）。綜合決策分 82、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -3797,7 +3797,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "ranked_results": [
@@ -3819,16 +3819,16 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.8967,
+     "score": 0.8929,
      "score_components": {
       "price": 1.0,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.7833,
+      "freshness": 0.7646,
       "reliability": 0.8
      },
-     "decision_score": 83,
+     "decision_score": 82,
      "stars": 4,
      "confidence": "High"
     },
@@ -3850,16 +3850,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8213,
+     "score": 0.8176,
      "score_components": {
       "price": 0.9656,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.8419,
+      "freshness": 0.8232,
       "reliability": 0.8
      },
-     "decision_score": 70,
+     "decision_score": 69,
      "stars": 3,
      "confidence": "High"
     },
@@ -3881,13 +3881,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.8415,
+     "score": 0.8377,
      "score_components": {
       "price": 0.9167,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.6431,
+      "freshness": 0.6244,
       "reliability": 0.8
      },
      "decision_score": 69,
@@ -3912,13 +3912,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8007,
+     "score": 0.797,
      "score_components": {
       "price": 0.9602,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.7481,
+      "freshness": 0.7294,
       "reliability": 0.8
      },
      "decision_score": 67,
@@ -3943,16 +3943,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7841,
+     "score": 0.7804,
      "score_components": {
       "price": 0.9602,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.6651,
+      "freshness": 0.6464,
       "reliability": 0.8
      },
-     "decision_score": 66,
+     "decision_score": 65,
      "stars": 3,
      "confidence": "High"
     },
@@ -4005,16 +4005,16 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.7987,
+     "score": 0.795,
      "score_components": {
       "price": 0.9087,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.4433,
+      "freshness": 0.4246,
       "reliability": 0.8
      },
-     "decision_score": 65,
+     "decision_score": 64,
      "stars": 3,
      "confidence": "High"
     },
@@ -4036,13 +4036,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7959,
+     "score": 0.7922,
      "score_components": {
       "price": 0.9205,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.7937,
+      "freshness": 0.775,
       "reliability": 0.8
      },
      "decision_score": 63,
@@ -4067,48 +4067,17 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8128,
+     "score": 0.809,
      "score_components": {
       "price": 0.8849,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9303,
+      "freshness": 0.9116,
       "reliability": 0.8
      },
      "decision_score": 61,
      "stars": 3,
-     "confidence": "High"
-    },
-    {
-     "price": 10789.0,
-     "currency": "TWD",
-     "route": "KHH-KIX",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "MM"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-13",
-     "return_date": "2027-02-18",
-     "observed_at": "2026-12-09T12:18:05+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.7661,
-     "score_components": {
-      "price": 0.8935,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.6,
-      "freshness": 0.6919,
-      "reliability": 0.8
-     },
-     "decision_score": 58,
-     "stars": 2,
      "confidence": "High"
     },
     {
@@ -4143,33 +4112,33 @@
      "confidence": "High"
     },
     {
-     "price": 11006.0,
+     "price": 10789.0,
      "currency": "TWD",
      "route": "KHH-KIX",
      "source": "google",
      "stops": 0,
      "duration": null,
      "airline": [
-      "IT"
+      "MM"
      ],
      "departure_time": null,
      "arrival_time": null,
-     "depart_date": "2027-01-12",
-     "return_date": "2027-01-17",
-     "observed_at": "2026-12-08T16:17:51+00:00",
+     "depart_date": "2027-02-13",
+     "return_date": "2027-02-18",
+     "observed_at": "2026-12-09T12:18:05+00:00",
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7544,
+     "score": 0.7624,
      "score_components": {
-      "price": 0.8849,
+      "price": 0.8935,
       "duration": 0.5,
       "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.6383,
+      "airline": 0.6,
+      "freshness": 0.6732,
       "reliability": 0.8
      },
-     "decision_score": 56,
+     "decision_score": 57,
      "stars": 2,
      "confidence": "High"
     },
@@ -4205,6 +4174,68 @@
      "confidence": "Medium"
     },
     {
+     "price": 11006.0,
+     "currency": "TWD",
+     "route": "KHH-KIX",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-12",
+     "return_date": "2027-01-17",
+     "observed_at": "2026-12-08T16:17:51+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.7506,
+     "score_components": {
+      "price": 0.8849,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.6196,
+      "reliability": 0.8
+     },
+     "decision_score": 55,
+     "stars": 2,
+     "confidence": "High"
+    },
+    {
+     "price": 12441.0,
+     "currency": "TWD",
+     "route": "KHH-KIX",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "MM"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-02-10",
+     "return_date": "2027-02-15",
+     "observed_at": "2026-12-14T10:17:50+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.8026,
+     "score_components": {
+      "price": 0.8278,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.6,
+      "freshness": 0.9892,
+      "reliability": 0.8
+     },
+     "decision_score": 55,
+     "stars": 2,
+     "confidence": "High"
+    },
+    {
      "price": 9805.0,
      "currency": "TWD",
      "route": "KHH-KIX",
@@ -4222,16 +4253,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.678,
+     "score": 0.6743,
      "score_components": {
       "price": 0.9326,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.1829,
+      "freshness": 0.1642,
       "reliability": 0.8
      },
-     "decision_score": 54,
+     "decision_score": 53,
      "stars": 2,
      "confidence": "Medium"
     },
@@ -4253,16 +4284,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7824,
+     "score": 0.7787,
      "score_components": {
       "price": 0.8356,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8847,
+      "freshness": 0.866,
       "reliability": 0.8
      },
-     "decision_score": 54,
+     "decision_score": 53,
      "stars": 2,
      "confidence": "High"
     },
@@ -4315,13 +4346,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7951,
+     "score": 0.7914,
      "score_components": {
       "price": 0.808,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.9865,
+      "freshness": 0.9678,
       "reliability": 0.8
      },
      "decision_score": 52,
@@ -4346,13 +4377,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.7369,
+     "score": 0.7332,
      "score_components": {
       "price": 0.8186,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.2919,
+      "freshness": 0.2732,
       "reliability": 0.8
      },
      "decision_score": 50,
@@ -4360,33 +4391,33 @@
      "confidence": "High"
     },
     {
-     "price": 13329.0,
+     "price": 13652.0,
      "currency": "TWD",
      "route": "KHH-KIX",
      "source": "google",
      "stops": 0,
      "duration": null,
      "airline": [
-      "MM"
+      "IT"
      ],
      "departure_time": null,
      "arrival_time": null,
      "depart_date": "2027-01-31",
      "return_date": "2027-02-05",
-     "observed_at": "2026-12-13T07:17:49+00:00",
+     "observed_at": "2026-12-14T09:17:57+00:00",
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7795,
+     "score": 0.7872,
      "score_components": {
-      "price": 0.7925,
+      "price": 0.7797,
       "duration": 0.5,
       "stops": 1.0,
-      "airline": 0.6,
-      "freshness": 0.9356,
+      "airline": 0.62,
+      "freshness": 0.9866,
       "reliability": 0.8
      },
-     "decision_score": 49,
+     "decision_score": 48,
      "stars": 2,
      "confidence": "High"
     },
@@ -4453,6 +4484,37 @@
      "confidence": "Medium"
     },
     {
+     "price": 19715.0,
+     "currency": "TWD",
+     "route": "KHH-KIX",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "MM"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-22",
+     "return_date": "2027-01-27",
+     "observed_at": "2026-12-14T08:17:50+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.7003,
+     "score_components": {
+      "price": 0.5387,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.6,
+      "freshness": 0.9839,
+      "reliability": 0.8
+     },
+     "decision_score": 47,
+     "stars": 2,
+     "confidence": "High"
+    },
+    {
      "price": 23689.0,
      "currency": "TWD",
      "route": "KHH-KIX",
@@ -4470,13 +4532,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6461,
+     "score": 0.6423,
      "score_components": {
       "price": 0.3807,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.9892,
+      "freshness": 0.9705,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -4501,13 +4563,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6359,
+     "score": 0.6322,
      "score_components": {
       "price": 0.3635,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.9785,
+      "freshness": 0.9598,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -4608,37 +4670,6 @@
      "confidence": "Medium"
     },
     {
-     "price": 16390.0,
-     "currency": "TWD",
-     "route": "KHH-KIX",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "MM"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-22",
-     "return_date": "2027-01-29",
-     "observed_at": "2026-12-13T10:17:55+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.7385,
-     "score_components": {
-      "price": 0.6709,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.6,
-      "freshness": 0.9437,
-      "reliability": 0.8
-     },
-     "decision_score": 46,
-     "stars": 2,
-     "confidence": "High"
-    },
-    {
      "price": 10155.0,
      "currency": "TWD",
      "route": "KHH-KIX",
@@ -4687,44 +4718,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7459,
+     "score": 0.7422,
      "score_components": {
       "price": 0.7482,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8553,
-      "reliability": 0.8
-     },
-     "decision_score": 45,
-     "stars": 1,
-     "confidence": "High"
-    },
-    {
-     "price": 15606.0,
-     "currency": "TWD",
-     "route": "KHH-KIX",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-19",
-     "return_date": "2027-01-24",
-     "observed_at": "2026-12-11T03:17:46+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.722,
-     "score_components": {
-      "price": 0.702,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.7963,
+      "freshness": 0.8366,
       "reliability": 0.8
      },
      "decision_score": 44,
@@ -4749,13 +4749,44 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7293,
+     "score": 0.7255,
      "score_components": {
       "price": 0.7741,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.7267,
+      "freshness": 0.708,
+      "reliability": 0.8
+     },
+     "decision_score": 43,
+     "stars": 1,
+     "confidence": "High"
+    },
+    {
+     "price": 15606.0,
+     "currency": "TWD",
+     "route": "KHH-KIX",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-19",
+     "return_date": "2027-01-24",
+     "observed_at": "2026-12-11T03:17:46+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.7182,
+     "score_components": {
+      "price": 0.702,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.7776,
       "reliability": 0.8
      },
      "decision_score": 43,
@@ -4904,13 +4935,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6902,
+     "score": 0.6865,
      "score_components": {
       "price": 0.7834,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.5151,
+      "freshness": 0.4964,
       "reliability": 0.8
      },
      "decision_score": 40,
@@ -5197,37 +5228,6 @@
      "confidence": "Medium"
     },
     {
-     "price": 18347.0,
-     "currency": "TWD",
-     "route": "KHH-KIX",
-     "source": "aviasales",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "AK"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-10",
-     "return_date": "2027-02-13",
-     "observed_at": "2026-08-18T14:17:53+00:00",
-     "link": "",
-     "provider": "travelpayouts",
-     "raw_quality_score": 0.7,
-     "score": 0.5156,
-     "score_components": {
-      "price": 0.5931,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.58,
-      "freshness": 0.1,
-      "reliability": 0.55
-     },
-     "decision_score": 26,
-     "stars": 1,
-     "confidence": "Medium"
-    },
-    {
      "price": 23557.0,
      "currency": "TWD",
      "route": "KHH-KIX",
@@ -5361,7 +5361,7 @@
    "route_stats": {
     "min": 5973.0,
     "median": 9872.0,
-    "n": 2891
+    "n": 2895
    },
    "best_option": {
     "price": 13131.0,
@@ -5381,26 +5381,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.8654,
+    "score": 0.8616,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.62,
-     "freshness": 0.9919,
+     "freshness": 0.9732,
      "reliability": 0.8
     },
-    "decision_score": 51,
+    "decision_score": 50,
     "subscores": {
      "price": 8,
-     "freshness": 99,
+     "freshness": 97,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 86
+     "confidence": 85
     },
     "stars": 2,
     "confidence": "High",
-    "explanation": "高於中位價 33%（價格 8）、直飛、飛行時間資料累積中、資料3 小時前由 Google Flights (Bright Data) 更新（新鮮度 99、來源可信度 80）。綜合決策分 51、信心 High。",
+    "explanation": "高於中位價 33%（價格 8）、直飛、飛行時間資料累積中、資料10 小時前由 Google Flights (Bright Data) 更新（新鮮度 97、來源可信度 80）。綜合決策分 50、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -5408,7 +5408,7 @@
      "depart_date": "2027-02-24",
      "return_date": "2027-03-01",
      "observed_at": "2026-12-14T04:17:52+00:00",
-     "observed_age": "3 小時前",
+     "observed_age": "10 小時前",
      "ranking_rule": "FIE v1 · BEST · 綜合最高分",
      "weights": {
       "price": 0.4,
@@ -5417,7 +5417,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "value_option": {
@@ -5438,26 +5438,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.8654,
+    "score": 0.8616,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.62,
-     "freshness": 0.9919,
+     "freshness": 0.9732,
      "reliability": 0.8
     },
-    "decision_score": 51,
+    "decision_score": 50,
     "subscores": {
      "price": 8,
-     "freshness": 99,
+     "freshness": 97,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 86
+     "confidence": 85
     },
     "stars": 2,
     "confidence": "High",
-    "explanation": "高於中位價 33%（價格 8）、直飛、飛行時間資料累積中、資料3 小時前由 Google Flights (Bright Data) 更新（新鮮度 99、來源可信度 80）。綜合決策分 51、信心 High。",
+    "explanation": "高於中位價 33%（價格 8）、直飛、飛行時間資料累積中、資料10 小時前由 Google Flights (Bright Data) 更新（新鮮度 97、來源可信度 80）。綜合決策分 50、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -5465,7 +5465,7 @@
      "depart_date": "2027-02-24",
      "return_date": "2027-03-01",
      "observed_at": "2026-12-14T04:17:52+00:00",
-     "observed_age": "3 小時前",
+     "observed_age": "10 小時前",
      "ranking_rule": "FIE v1 · VALUE · 高CP值",
      "weights": {
       "price": 0.4,
@@ -5474,7 +5474,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "fastest_option": null,
@@ -5496,26 +5496,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.8654,
+    "score": 0.8616,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.62,
-     "freshness": 0.9919,
+     "freshness": 0.9732,
      "reliability": 0.8
     },
-    "decision_score": 51,
+    "decision_score": 50,
     "subscores": {
      "price": 8,
-     "freshness": 99,
+     "freshness": 97,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 86
+     "confidence": 85
     },
     "stars": 2,
     "confidence": "High",
-    "explanation": "高於中位價 33%（價格 8）、直飛、飛行時間資料累積中、資料3 小時前由 Google Flights (Bright Data) 更新（新鮮度 99、來源可信度 80）。綜合決策分 51、信心 High。",
+    "explanation": "高於中位價 33%（價格 8）、直飛、飛行時間資料累積中、資料10 小時前由 Google Flights (Bright Data) 更新（新鮮度 97、來源可信度 80）。綜合決策分 50、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -5523,7 +5523,7 @@
      "depart_date": "2027-02-24",
      "return_date": "2027-03-01",
      "observed_at": "2026-12-14T04:17:52+00:00",
-     "observed_age": "3 小時前",
+     "observed_age": "10 小時前",
      "ranking_rule": "FIE v1 · CHEAPEST · 價格最低",
      "weights": {
       "price": 0.4,
@@ -5532,7 +5532,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "ranked_results": [
@@ -5554,16 +5554,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8654,
+     "score": 0.8616,
      "score_components": {
       "price": 1.0,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9919,
+      "freshness": 0.9732,
       "reliability": 0.8
      },
-     "decision_score": 51,
+     "decision_score": 50,
      "stars": 2,
      "confidence": "High"
     },
@@ -5581,17 +5581,48 @@
      "arrival_time": null,
      "depart_date": "2027-01-04",
      "return_date": "2027-01-09",
-     "observed_at": "2026-12-13T13:17:42+00:00",
+     "observed_at": "2026-12-14T13:17:45+00:00",
      "link": "",
-     "provider": "chocodata",
+     "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8331,
+     "score": 0.8422,
      "score_components": {
       "price": 0.9308,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9517,
+      "freshness": 0.9973,
+      "reliability": 0.8
+     },
+     "decision_score": 47,
+     "stars": 2,
+     "confidence": "High"
+    },
+    {
+     "price": 17309.0,
+     "currency": "TWD",
+     "route": "KHH-NGO",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-02-10",
+     "return_date": "2027-02-15",
+     "observed_at": "2026-12-14T09:17:57+00:00",
+     "link": "",
+     "provider": "chocodata",
+     "raw_quality_score": 0.7,
+     "score": 0.7705,
+     "score_components": {
+      "price": 0.7318,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.9866,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -5616,13 +5647,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.771,
+     "score": 0.7672,
      "score_components": {
       "price": 0.7318,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9892,
+      "freshness": 0.9705,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -5647,13 +5678,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7704,
+     "score": 0.7667,
      "score_components": {
       "price": 0.7318,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9865,
+      "freshness": 0.9678,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -5678,13 +5709,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7518,
+     "score": 0.7481,
      "score_components": {
       "price": 0.674,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9945,
+      "freshness": 0.9758,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -5709,13 +5740,44 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.7513,
+     "score": 0.7475,
      "score_components": {
       "price": 0.674,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9919,
+      "freshness": 0.9732,
+      "reliability": 0.8
+     },
+     "decision_score": 47,
+     "stars": 2,
+     "confidence": "High"
+    },
+    {
+     "price": 19209.0,
+     "currency": "TWD",
+     "route": "KHH-NGO",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-25",
+     "return_date": "2027-01-30",
+     "observed_at": "2026-12-14T08:17:50+00:00",
+     "link": "",
+     "provider": "chocodata",
+     "raw_quality_score": 0.7,
+     "score": 0.7272,
+     "score_components": {
+      "price": 0.6098,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.9839,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -5740,13 +5802,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6945,
+     "score": 0.6907,
      "score_components": {
       "price": 0.5071,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9999,
+      "freshness": 0.9812,
       "reliability": 0.8
      },
      "decision_score": 47,
@@ -5771,16 +5833,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6202,
+     "score": 0.6165,
      "score_components": {
       "price": 0.321,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9544,
+      "freshness": 0.9357,
       "reliability": 0.8
      },
-     "decision_score": 47,
+     "decision_score": 46,
      "stars": 2,
      "confidence": "High"
     },
@@ -5802,47 +5864,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6141,
+     "score": 0.6104,
      "score_components": {
       "price": 0.3081,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9463,
+      "freshness": 0.9276,
       "reliability": 0.8
      },
      "decision_score": 46,
-     "stars": 2,
-     "confidence": "High"
-    },
-    {
-     "price": 19209.0,
-     "currency": "TWD",
-     "route": "KHH-NGO",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-25",
-     "return_date": "2027-01-30",
-     "observed_at": "2026-12-12T11:17:52+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.7068,
-     "score_components": {
-      "price": 0.6098,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.882,
-      "reliability": 0.8
-     },
-     "decision_score": 45,
      "stars": 2,
      "confidence": "High"
     },
@@ -5864,13 +5895,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.661,
+     "score": 0.6572,
      "score_components": {
       "price": 0.4879,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.866,
+      "freshness": 0.8473,
       "reliability": 0.8
      },
      "decision_score": 45,
@@ -5895,17 +5926,17 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.4923,
+     "score": 0.4886,
      "score_components": {
       "price": 0.0,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.8767,
+      "freshness": 0.858,
       "reliability": 0.8
      },
      "decision_score": 45,
-     "stars": 2,
+     "stars": 1,
      "confidence": "High"
     },
     {
@@ -5926,13 +5957,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6329,
+     "score": 0.6292,
      "score_components": {
       "price": 0.4429,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.8044,
+      "freshness": 0.7857,
       "reliability": 0.8
      },
      "decision_score": 44,
@@ -5957,13 +5988,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6216,
+     "score": 0.6179,
      "score_components": {
       "price": 0.4429,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.7481,
+      "freshness": 0.7294,
       "reliability": 0.8
      },
      "decision_score": 43,
@@ -5988,44 +6019,13 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.7358,
+     "score": 0.732,
      "score_components": {
       "price": 0.873,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.566,
-      "reliability": 0.8
-     },
-     "decision_score": 40,
-     "stars": 1,
-     "confidence": "Medium"
-    },
-    {
-     "price": 16509.0,
-     "currency": "TWD",
-     "route": "KHH-NGO",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-10",
-     "return_date": "2027-02-15",
-     "observed_at": "2026-12-07T05:17:45+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.7,
-     "score_components": {
-      "price": 0.7832,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.5445,
+      "freshness": 0.5473,
       "reliability": 0.8
      },
      "decision_score": 39,
@@ -6050,16 +6050,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6554,
+     "score": 0.6516,
      "score_components": {
       "price": 0.7061,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.4562,
+      "freshness": 0.4374,
       "reliability": 0.8
      },
-     "decision_score": 38,
+     "decision_score": 37,
      "stars": 1,
      "confidence": "Medium"
     },
@@ -6135,7 +6135,7 @@
    "route_stats": {
     "min": 6827.0,
     "median": 10845.0,
-    "n": 159314
+    "n": 159406
    },
    "best_option": {
     "price": 9531.0,
@@ -6155,26 +6155,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.8512,
+    "score": 0.8475,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.941,
+     "freshness": 0.9223,
      "reliability": 0.8
     },
     "decision_score": 73,
     "subscores": {
      "price": 66,
-     "freshness": 94,
+     "freshness": 92,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 85
+     "confidence": 84
     },
     "stars": 3,
     "confidence": "High",
-    "explanation": "比中位價便宜 12%（價格 66）、直飛、飛行時間資料累積中、資料22 小時前由 Google Flights (Bright Data) 更新（新鮮度 94、來源可信度 80）。綜合決策分 73、信心 High。",
+    "explanation": "比中位價便宜 12%（價格 66）、直飛、飛行時間資料累積中、資料29 小時前由 Google Flights (Bright Data) 更新（新鮮度 92、來源可信度 80）。綜合決策分 73、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -6182,7 +6182,7 @@
      "depart_date": "2027-02-15",
      "return_date": "2027-02-25",
      "observed_at": "2026-12-13T09:17:45+00:00",
-     "observed_age": "22 小時前",
+     "observed_age": "29 小時前",
      "ranking_rule": "FIE v1 · BEST · 綜合最高分",
      "weights": {
       "price": 0.4,
@@ -6191,7 +6191,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "value_option": {
@@ -6212,26 +6212,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.8512,
+    "score": 0.8475,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.941,
+     "freshness": 0.9223,
      "reliability": 0.8
     },
     "decision_score": 73,
     "subscores": {
      "price": 66,
-     "freshness": 94,
+     "freshness": 92,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 85
+     "confidence": 84
     },
     "stars": 3,
     "confidence": "High",
-    "explanation": "比中位價便宜 12%（價格 66）、直飛、飛行時間資料累積中、資料22 小時前由 Google Flights (Bright Data) 更新（新鮮度 94、來源可信度 80）。綜合決策分 73、信心 High。",
+    "explanation": "比中位價便宜 12%（價格 66）、直飛、飛行時間資料累積中、資料29 小時前由 Google Flights (Bright Data) 更新（新鮮度 92、來源可信度 80）。綜合決策分 73、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -6239,7 +6239,7 @@
      "depart_date": "2027-02-15",
      "return_date": "2027-02-25",
      "observed_at": "2026-12-13T09:17:45+00:00",
-     "observed_age": "22 小時前",
+     "observed_age": "29 小時前",
      "ranking_rule": "FIE v1 · VALUE · 高CP值",
      "weights": {
       "price": 0.4,
@@ -6248,7 +6248,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "fastest_option": {
@@ -6269,26 +6269,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.7903,
+    "score": 0.7865,
     "score_components": {
      "price": 0.8846,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.62,
-     "freshness": 0.4433,
+     "freshness": 0.4246,
      "reliability": 0.8
     },
-    "decision_score": 59,
+    "decision_score": 58,
     "subscores": {
      "price": 29,
-     "freshness": 44,
+     "freshness": 42,
      "duration": 100,
      "source_reliability": 80,
-     "confidence": 89
+     "confidence": 88
     },
     "stars": 2,
     "confidence": "High",
-    "explanation": "高於中位價 15%（價格 29）、直飛、飛行 3h10m（時間 100）、資料8 天前由 Google Flights (SerpAPI) 更新（新鮮度 44、來源可信度 80）。綜合決策分 59、信心 High。",
+    "explanation": "高於中位價 15%（價格 29）、直飛、飛行 3h10m（時間 100）、資料8 天前由 Google Flights (SerpAPI) 更新（新鮮度 42、來源可信度 80）。綜合決策分 58、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -6305,7 +6305,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "cheapest_option": {
@@ -6326,26 +6326,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.8512,
+    "score": 0.8475,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.941,
+     "freshness": 0.9223,
      "reliability": 0.8
     },
     "decision_score": 73,
     "subscores": {
      "price": 66,
-     "freshness": 94,
+     "freshness": 92,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 85
+     "confidence": 84
     },
     "stars": 3,
     "confidence": "High",
-    "explanation": "比中位價便宜 12%（價格 66）、直飛、飛行時間資料累積中、資料22 小時前由 Google Flights (Bright Data) 更新（新鮮度 94、來源可信度 80）。綜合決策分 73、信心 High。",
+    "explanation": "比中位價便宜 12%（價格 66）、直飛、飛行時間資料累積中、資料29 小時前由 Google Flights (Bright Data) 更新（新鮮度 92、來源可信度 80）。綜合決策分 73、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -6353,7 +6353,7 @@
      "depart_date": "2027-02-15",
      "return_date": "2027-02-25",
      "observed_at": "2026-12-13T09:17:45+00:00",
-     "observed_age": "22 小時前",
+     "observed_age": "29 小時前",
      "ranking_rule": "FIE v1 · CHEAPEST · 價格最低",
      "weights": {
       "price": 0.4,
@@ -6362,7 +6362,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "ranked_results": [
@@ -6384,13 +6384,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8512,
+     "score": 0.8475,
      "score_components": {
       "price": 1.0,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.941,
+      "freshness": 0.9223,
       "reliability": 0.8
      },
      "decision_score": 73,
@@ -6415,13 +6415,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8546,
+     "score": 0.8509,
      "score_components": {
       "price": 0.9884,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.9785,
+      "freshness": 0.9598,
       "reliability": 0.8
      },
      "decision_score": 72,
@@ -6446,13 +6446,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8287,
+     "score": 0.825,
      "score_components": {
       "price": 0.9602,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8981,
+      "freshness": 0.8794,
       "reliability": 0.8
      },
      "decision_score": 67,
@@ -6477,16 +6477,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8224,
+     "score": 0.8187,
      "score_components": {
       "price": 0.9499,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.8499,
+      "freshness": 0.8312,
       "reliability": 0.8
      },
-     "decision_score": 65,
+     "decision_score": 64,
      "stars": 3,
      "confidence": "High"
     },
@@ -6504,17 +6504,17 @@
      "arrival_time": null,
      "depart_date": "2027-02-28",
      "return_date": "2027-03-03",
-     "observed_at": "2026-12-14T07:18:11+00:00",
+     "observed_at": "2026-12-14T14:17:59+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.8203,
+     "score": 0.8207,
      "score_components": {
       "price": 0.952,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.9956,
+      "freshness": 0.9976,
       "reliability": 0.55
      },
      "decision_score": 62,
@@ -6539,13 +6539,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8066,
+     "score": 0.8029,
      "score_components": {
       "price": 0.9308,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8392,
+      "freshness": 0.8205,
       "reliability": 0.8
      },
      "decision_score": 62,
@@ -6570,13 +6570,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8253,
+     "score": 0.8215,
      "score_components": {
       "price": 0.9228,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.9115,
+      "freshness": 0.8928,
       "reliability": 0.8
      },
      "decision_score": 62,
@@ -6597,53 +6597,22 @@
      "arrival_time": null,
      "depart_date": "2027-01-14",
      "return_date": "2027-01-19",
-     "observed_at": "2026-12-14T07:18:08+00:00",
+     "observed_at": "2026-12-14T14:17:58+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.8109,
+     "score": 0.8113,
      "score_components": {
       "price": 0.9251,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.9954,
+      "freshness": 0.9976,
       "reliability": 0.55
      },
      "decision_score": 59,
      "stars": 2,
      "confidence": "Medium"
-    },
-    {
-     "price": 12509.0,
-     "currency": "TWD",
-     "route": "KHH-NRT",
-     "source": "google",
-     "stops": 0,
-     "duration": 190,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-03-05",
-     "return_date": "2027-03-10",
-     "observed_at": "2026-12-05T15:29:42+00:00",
-     "link": "",
-     "provider": "serpapi",
-     "raw_quality_score": 0.85,
-     "score": 0.7903,
-     "score_components": {
-      "price": 0.8846,
-      "duration": 1.0,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.4433,
-      "reliability": 0.8
-     },
-     "decision_score": 59,
-     "stars": 2,
-     "confidence": "High"
     },
     {
      "price": 12265.0,
@@ -6663,13 +6632,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8045,
+     "score": 0.8007,
      "score_components": {
       "price": 0.8941,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8928,
+      "freshness": 0.8741,
       "reliability": 0.8
      },
      "decision_score": 58,
@@ -6694,13 +6663,44 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8112,
+     "score": 0.8075,
      "score_components": {
       "price": 0.8887,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.9008,
+      "freshness": 0.8821,
+      "reliability": 0.8
+     },
+     "decision_score": 58,
+     "stars": 2,
+     "confidence": "High"
+    },
+    {
+     "price": 12509.0,
+     "currency": "TWD",
+     "route": "KHH-NRT",
+     "source": "google",
+     "stops": 0,
+     "duration": 190,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-03-05",
+     "return_date": "2027-03-10",
+     "observed_at": "2026-12-05T15:29:42+00:00",
+     "link": "",
+     "provider": "serpapi",
+     "raw_quality_score": 0.85,
+     "score": 0.7865,
+     "score_components": {
+      "price": 0.8846,
+      "duration": 1.0,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.4246,
       "reliability": 0.8
      },
      "decision_score": 58,
@@ -6725,13 +6725,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.779,
+     "score": 0.7753,
      "score_components": {
       "price": 0.9008,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.7187,
+      "freshness": 0.7,
       "reliability": 0.8
      },
      "decision_score": 56,
@@ -6752,17 +6752,17 @@
      "arrival_time": null,
      "depart_date": "2027-02-26",
      "return_date": "2027-03-03",
-     "observed_at": "2026-12-14T07:18:11+00:00",
+     "observed_at": "2026-12-14T14:17:59+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.8086,
+     "score": 0.809,
      "score_components": {
       "price": 0.8985,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.9956,
+      "freshness": 0.9976,
       "reliability": 0.55
      },
      "decision_score": 55,
@@ -6783,17 +6783,17 @@
      "arrival_time": null,
      "depart_date": "2027-02-25",
      "return_date": "2027-03-04",
-     "observed_at": "2026-12-14T05:18:18+00:00",
+     "observed_at": "2026-12-14T12:18:10+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.7515,
+     "score": 0.7519,
      "score_components": {
       "price": 0.9267,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.6959,
+      "freshness": 0.6981,
       "reliability": 0.55
      },
      "decision_score": 54,
@@ -6814,17 +6814,17 @@
      "arrival_time": null,
      "depart_date": "2027-02-27",
      "return_date": "2027-03-04",
-     "observed_at": "2026-12-14T06:18:37+00:00",
+     "observed_at": "2026-12-14T13:17:58+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.7765,
+     "score": 0.7767,
      "score_components": {
       "price": 0.9121,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8466,
+      "freshness": 0.8476,
       "reliability": 0.55
      },
      "decision_score": 54,
@@ -6845,17 +6845,17 @@
      "arrival_time": null,
      "depart_date": "2027-01-11",
      "return_date": "2027-01-14",
-     "observed_at": "2026-12-14T07:18:08+00:00",
+     "observed_at": "2026-12-14T14:17:58+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.8002,
+     "score": 0.8006,
      "score_components": {
       "price": 0.8831,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9954,
+      "freshness": 0.9976,
       "reliability": 0.55
      },
      "decision_score": 53,
@@ -6876,20 +6876,82 @@
      "arrival_time": null,
      "depart_date": "2027-01-12",
      "return_date": "2027-01-19",
-     "observed_at": "2026-12-14T07:18:08+00:00",
+     "observed_at": "2026-12-14T14:17:58+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.7989,
+     "score": 0.7993,
      "score_components": {
       "price": 0.8794,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9954,
+      "freshness": 0.9976,
       "reliability": 0.55
      },
      "decision_score": 53,
+     "stars": 2,
+     "confidence": "Medium"
+    },
+    {
+     "price": 11984.0,
+     "currency": "TWD",
+     "route": "KHH-NRT",
+     "source": "aviasales",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "FD"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-02-22",
+     "return_date": "2027-02-25",
+     "observed_at": "2026-12-14T12:18:10+00:00",
+     "link": "",
+     "provider": "travelpayouts",
+     "raw_quality_score": 0.7,
+     "score": 0.7514,
+     "score_components": {
+      "price": 0.905,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.65,
+      "freshness": 0.6981,
+      "reliability": 0.55
+     },
+     "decision_score": 51,
+     "stars": 2,
+     "confidence": "Medium"
+    },
+    {
+     "price": 12047.0,
+     "currency": "TWD",
+     "route": "KHH-NRT",
+     "source": "aviasales",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "GK"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-08",
+     "return_date": "2027-01-11",
+     "observed_at": "2026-12-14T12:18:09+00:00",
+     "link": "",
+     "provider": "travelpayouts",
+     "raw_quality_score": 0.7,
+     "score": 0.7435,
+     "score_components": {
+      "price": 0.9025,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.58,
+      "freshness": 0.698,
+      "reliability": 0.55
+     },
+     "decision_score": 51,
      "stars": 2,
      "confidence": "Medium"
     },
@@ -6911,80 +6973,18 @@
      "link": "",
      "provider": "scrapedo",
      "raw_quality_score": 0.85,
-     "score": 0.8088,
+     "score": 0.805,
      "score_components": {
       "price": 0.7676,
       "duration": 0.75,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.913,
+      "freshness": 0.8943,
       "reliability": 0.8
      },
-     "decision_score": 52,
+     "decision_score": 51,
      "stars": 2,
      "confidence": "High"
-    },
-    {
-     "price": 11984.0,
-     "currency": "TWD",
-     "route": "KHH-NRT",
-     "source": "aviasales",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "FD"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-22",
-     "return_date": "2027-02-25",
-     "observed_at": "2026-12-14T05:18:18+00:00",
-     "link": "",
-     "provider": "travelpayouts",
-     "raw_quality_score": 0.7,
-     "score": 0.7509,
-     "score_components": {
-      "price": 0.905,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.65,
-      "freshness": 0.6959,
-      "reliability": 0.55
-     },
-     "decision_score": 51,
-     "stars": 2,
-     "confidence": "Medium"
-    },
-    {
-     "price": 12047.0,
-     "currency": "TWD",
-     "route": "KHH-NRT",
-     "source": "aviasales",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "GK"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-08",
-     "return_date": "2027-01-11",
-     "observed_at": "2026-12-14T05:18:17+00:00",
-     "link": "",
-     "provider": "travelpayouts",
-     "raw_quality_score": 0.7,
-     "score": 0.743,
-     "score_components": {
-      "price": 0.9025,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.58,
-      "freshness": 0.6958,
-      "reliability": 0.55
-     },
-     "decision_score": 51,
-     "stars": 2,
-     "confidence": "Medium"
     },
     {
      "price": 12246.0,
@@ -7004,44 +7004,13 @@
      "link": "",
      "provider": "scrapedo",
      "raw_quality_score": 0.85,
-     "score": 0.6947,
+     "score": 0.691,
      "score_components": {
       "price": 0.8948,
       "duration": 0.0,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.7176,
-      "reliability": 0.8
-     },
-     "decision_score": 50,
-     "stars": 2,
-     "confidence": "High"
-    },
-    {
-     "price": 14327.0,
-     "currency": "TWD",
-     "route": "KHH-NRT",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "GK"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-25",
-     "return_date": "2027-01-28",
-     "observed_at": "2026-12-14T01:17:51+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.7947,
-     "score_components": {
-      "price": 0.8142,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.58,
-      "freshness": 0.9838,
+      "freshness": 0.6989,
       "reliability": 0.8
      },
      "decision_score": 50,
@@ -7062,22 +7031,53 @@
      "arrival_time": null,
      "depart_date": "2027-02-11",
      "return_date": "2027-02-18",
-     "observed_at": "2026-12-14T07:18:11+00:00",
+     "observed_at": "2026-12-14T14:17:59+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.7843,
+     "score": 0.7847,
      "score_components": {
       "price": 0.8491,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.9956,
+      "freshness": 0.9976,
       "reliability": 0.55
      },
      "decision_score": 49,
      "stars": 2,
      "confidence": "Medium"
+    },
+    {
+     "price": 14327.0,
+     "currency": "TWD",
+     "route": "KHH-NRT",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "GK"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-25",
+     "return_date": "2027-01-28",
+     "observed_at": "2026-12-14T01:17:51+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.791,
+     "score_components": {
+      "price": 0.8142,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.58,
+      "freshness": 0.9651,
+      "reliability": 0.8
+     },
+     "decision_score": 49,
+     "stars": 2,
+     "confidence": "High"
     },
     {
      "price": 11129.0,
@@ -7097,13 +7097,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.6092,
+     "score": 0.6055,
      "score_components": {
       "price": 0.9381,
       "duration": 0.0,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.2144,
+      "freshness": 0.1957,
       "reliability": 0.8
      },
      "decision_score": 46,
@@ -7124,17 +7124,17 @@
      "arrival_time": null,
      "depart_date": "2027-01-05",
      "return_date": "2027-01-12",
-     "observed_at": "2026-12-14T02:18:16+00:00",
+     "observed_at": "2026-12-14T09:18:13+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.6701,
+     "score": 0.6706,
      "score_components": {
       "price": 0.9313,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.2458,
+      "freshness": 0.2482,
       "reliability": 0.55
      },
      "decision_score": 46,
@@ -7155,17 +7155,17 @@
      "arrival_time": null,
      "depart_date": "2027-01-13",
      "return_date": "2027-01-20",
-     "observed_at": "2026-12-14T02:18:16+00:00",
+     "observed_at": "2026-12-14T09:18:13+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.662,
+     "score": 0.6625,
      "score_components": {
       "price": 0.9281,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.2458,
+      "freshness": 0.2482,
       "reliability": 0.55
      },
      "decision_score": 46,
@@ -7221,16 +7221,16 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.6293,
+     "score": 0.6256,
      "score_components": {
       "price": 0.9027,
       "duration": 0.0,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.3768,
+      "freshness": 0.3581,
       "reliability": 0.8
      },
-     "decision_score": 45,
+     "decision_score": 44,
      "stars": 1,
      "confidence": "High"
     },
@@ -7279,7 +7279,7 @@
      "arrival_time": null,
      "depart_date": "2027-02-23",
      "return_date": "2027-02-26",
-     "observed_at": "2026-12-14T01:18:32+00:00",
+     "observed_at": "2026-12-14T08:18:41+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
@@ -7341,53 +7341,22 @@
      "arrival_time": null,
      "depart_date": "2027-02-13",
      "return_date": "2027-02-19",
-     "observed_at": "2026-12-14T07:18:11+00:00",
+     "observed_at": "2026-12-14T14:17:59+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.7637,
+     "score": 0.7641,
      "score_components": {
       "price": 0.7903,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.9956,
+      "freshness": 0.9976,
       "reliability": 0.55
      },
      "decision_score": 42,
      "stars": 1,
      "confidence": "Medium"
-    },
-    {
-     "price": 19746.0,
-     "currency": "TWD",
-     "route": "KHH-NRT",
-     "source": "google",
-     "stops": 0,
-     "duration": 210,
-     "airline": [
-      "GK"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-24",
-     "return_date": "2027-01-27",
-     "observed_at": "2026-12-13T22:27:19+00:00",
-     "link": "",
-     "provider": "scrapedo",
-     "raw_quality_score": 0.85,
-     "score": 0.6447,
-     "score_components": {
-      "price": 0.6042,
-      "duration": 0.0,
-      "stops": 1.0,
-      "airline": 0.58,
-      "freshness": 0.9762,
-      "reliability": 0.8
-     },
-     "decision_score": 42,
-     "stars": 1,
-     "confidence": "High"
     },
     {
      "price": 24306.0,
@@ -7403,17 +7372,17 @@
      "arrival_time": null,
      "depart_date": "2027-02-04",
      "return_date": "2027-02-10",
-     "observed_at": "2026-12-14T07:18:11+00:00",
+     "observed_at": "2026-12-14T14:17:59+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.6368,
+     "score": 0.6372,
      "score_components": {
       "price": 0.4275,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.9956,
+      "freshness": 0.9976,
       "reliability": 0.55
      },
      "decision_score": 42,
@@ -7438,13 +7407,44 @@
      "link": "",
      "provider": "scrapedo",
      "raw_quality_score": 0.85,
-     "score": 0.595,
+     "score": 0.5913,
      "score_components": {
       "price": 0.8948,
       "duration": 0.0,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.2191,
+      "freshness": 0.2004,
+      "reliability": 0.8
+     },
+     "decision_score": 41,
+     "stars": 1,
+     "confidence": "High"
+    },
+    {
+     "price": 19746.0,
+     "currency": "TWD",
+     "route": "KHH-NRT",
+     "source": "google",
+     "stops": 0,
+     "duration": 210,
+     "airline": [
+      "GK"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-24",
+     "return_date": "2027-01-27",
+     "observed_at": "2026-12-13T22:27:19+00:00",
+     "link": "",
+     "provider": "scrapedo",
+     "raw_quality_score": 0.85,
+     "score": 0.641,
+     "score_components": {
+      "price": 0.6042,
+      "duration": 0.0,
+      "stops": 1.0,
+      "airline": 0.58,
+      "freshness": 0.9575,
       "reliability": 0.8
      },
      "decision_score": 41,
@@ -7527,17 +7527,17 @@
      "arrival_time": null,
      "depart_date": "2027-02-24",
      "return_date": "2027-02-27",
-     "observed_at": "2026-12-14T02:18:18+00:00",
+     "observed_at": "2026-12-14T09:18:13+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.647,
+     "score": 0.6475,
      "score_components": {
       "price": 0.8852,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.2459,
+      "freshness": 0.2482,
       "reliability": 0.55
      },
      "decision_score": 40,
@@ -7558,17 +7558,17 @@
      "arrival_time": null,
      "depart_date": "2027-01-04",
      "return_date": "2027-01-07",
-     "observed_at": "2026-12-14T02:18:16+00:00",
+     "observed_at": "2026-12-14T09:18:13+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.6522,
+     "score": 0.6526,
      "score_components": {
       "price": 0.88,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.2458,
+      "freshness": 0.2482,
       "reliability": 0.55
      },
      "decision_score": 40,
@@ -7620,17 +7620,17 @@
      "arrival_time": null,
      "depart_date": "2027-01-29",
      "return_date": "2027-02-01",
-     "observed_at": "2026-12-14T06:18:36+00:00",
+     "observed_at": "2026-12-14T13:17:58+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.6923,
+     "score": 0.6925,
      "score_components": {
       "price": 0.6713,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8466,
+      "freshness": 0.8476,
       "reliability": 0.55
      },
      "decision_score": 39,
@@ -7793,6 +7793,37 @@
      "confidence": "Medium"
     },
     {
+     "price": 18642.0,
+     "currency": "TWD",
+     "route": "KHH-NRT",
+     "source": "aviasales",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "CI"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-26",
+     "return_date": "2027-01-31",
+     "observed_at": "2026-12-14T12:18:09+00:00",
+     "link": "",
+     "provider": "travelpayouts",
+     "raw_quality_score": 0.7,
+     "score": 0.686,
+     "score_components": {
+      "price": 0.647,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.9,
+      "freshness": 0.698,
+      "reliability": 0.55
+     },
+     "decision_score": 37,
+     "stars": 1,
+     "confidence": "Medium"
+    },
+    {
      "price": 12738.0,
      "currency": "TWD",
      "route": "KHH-NRT",
@@ -7817,37 +7848,6 @@
       "stops": 1.0,
       "airline": 0.58,
       "freshness": 0.1,
-      "reliability": 0.55
-     },
-     "decision_score": 36,
-     "stars": 1,
-     "confidence": "Medium"
-    },
-    {
-     "price": 18642.0,
-     "currency": "TWD",
-     "route": "KHH-NRT",
-     "source": "aviasales",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "CI"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-26",
-     "return_date": "2027-01-31",
-     "observed_at": "2026-12-14T05:18:17+00:00",
-     "link": "",
-     "provider": "travelpayouts",
-     "raw_quality_score": 0.7,
-     "score": 0.6856,
-     "score_components": {
-      "price": 0.647,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.9,
-      "freshness": 0.6958,
       "reliability": 0.55
      },
      "decision_score": 36,
@@ -7930,17 +7930,17 @@
      "arrival_time": null,
      "depart_date": "2027-01-28",
      "return_date": "2027-01-31",
-     "observed_at": "2026-12-14T02:18:16+00:00",
+     "observed_at": "2026-12-14T09:18:13+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.5755,
+     "score": 0.576,
      "score_components": {
       "price": 0.6609,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.2458,
+      "freshness": 0.2482,
       "reliability": 0.55
      },
      "decision_score": 28,
@@ -8333,7 +8333,7 @@
      "arrival_time": null,
      "depart_date": "2027-01-23",
      "return_date": "2027-01-26",
-     "observed_at": "2026-12-14T01:18:09+00:00",
+     "observed_at": "2026-12-14T08:18:39+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
@@ -8546,7 +8546,7 @@
    "route_stats": {
     "min": 4314.0,
     "median": 8688.0,
-    "n": 26950
+    "n": 26958
    },
    "best_option": {
     "price": 5226.0,
@@ -8566,26 +8566,26 @@
     "link": "",
     "provider": "chocodata",
     "raw_quality_score": 0.7,
-    "score": 0.8593,
+    "score": 0.8555,
     "score_components": {
      "price": 0.9956,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.9892,
+     "freshness": 0.9705,
      "reliability": 0.8
     },
     "decision_score": 83,
     "subscores": {
      "price": 90,
-     "freshness": 99,
+     "freshness": 97,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 86
+     "confidence": 85
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 40%，屬近期低點（價格 90）、直飛、飛行時間資料累積中、資料4 小時前由 Google Flights (ChocoData) 更新（新鮮度 99、來源可信度 80）。綜合決策分 83、信心 High。",
+    "explanation": "比中位價便宜 40%，屬近期低點（價格 90）、直飛、飛行時間資料累積中、資料11 小時前由 Google Flights (ChocoData) 更新（新鮮度 97、來源可信度 80）。綜合決策分 83、信心 High。",
     "provenance": {
      "api": "Google Flights (ChocoData)",
      "source": "google",
@@ -8593,7 +8593,7 @@
      "depart_date": "2027-01-06",
      "return_date": "2027-01-08",
      "observed_at": "2026-12-14T03:17:43+00:00",
-     "observed_age": "4 小時前",
+     "observed_age": "11 小時前",
      "ranking_rule": "FIE v1 · BEST · 綜合最高分",
      "weights": {
       "price": 0.4,
@@ -8602,7 +8602,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "value_option": {
@@ -8623,26 +8623,26 @@
     "link": "",
     "provider": "chocodata",
     "raw_quality_score": 0.7,
-    "score": 0.8593,
+    "score": 0.8555,
     "score_components": {
      "price": 0.9956,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.9892,
+     "freshness": 0.9705,
      "reliability": 0.8
     },
     "decision_score": 83,
     "subscores": {
      "price": 90,
-     "freshness": 99,
+     "freshness": 97,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 86
+     "confidence": 85
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 40%，屬近期低點（價格 90）、直飛、飛行時間資料累積中、資料4 小時前由 Google Flights (ChocoData) 更新（新鮮度 99、來源可信度 80）。綜合決策分 83、信心 High。",
+    "explanation": "比中位價便宜 40%，屬近期低點（價格 90）、直飛、飛行時間資料累積中、資料11 小時前由 Google Flights (ChocoData) 更新（新鮮度 97、來源可信度 80）。綜合決策分 83、信心 High。",
     "provenance": {
      "api": "Google Flights (ChocoData)",
      "source": "google",
@@ -8650,7 +8650,7 @@
      "depart_date": "2027-01-06",
      "return_date": "2027-01-08",
      "observed_at": "2026-12-14T03:17:43+00:00",
-     "observed_age": "4 小時前",
+     "observed_age": "11 小時前",
      "ranking_rule": "FIE v1 · VALUE · 高CP值",
      "weights": {
       "price": 0.4,
@@ -8659,7 +8659,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "fastest_option": {
@@ -8680,26 +8680,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.7856,
+    "score": 0.7818,
     "score_components": {
      "price": 0.8458,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.5077,
+     "freshness": 0.489,
      "reliability": 0.8
     },
-    "decision_score": 67,
+    "decision_score": 66,
     "subscores": {
      "price": 46,
-     "freshness": 51,
+     "freshness": 49,
      "duration": 100,
      "source_reliability": 80,
      "confidence": 90
     },
     "stars": 3,
     "confidence": "High",
-    "explanation": "高於中位價 4%（價格 46）、直飛、飛行 1h40m（時間 100）、資料7 天前由 Google Flights (SerpAPI) 更新（新鮮度 51、來源可信度 80）。綜合決策分 67、信心 High。",
+    "explanation": "高於中位價 4%（價格 46）、直飛、飛行 1h40m（時間 100）、資料7 天前由 Google Flights (SerpAPI) 更新（新鮮度 49、來源可信度 80）。綜合決策分 66、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -8716,7 +8716,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "cheapest_option": {
@@ -8737,26 +8737,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.7818,
+    "score": 0.7781,
     "score_components": {
      "price": 1.0,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.62,
-     "freshness": 0.574,
+     "freshness": 0.5553,
      "reliability": 0.8
     },
     "decision_score": 76,
     "subscores": {
      "price": 91,
-     "freshness": 57,
+     "freshness": 56,
      "duration": 50,
      "source_reliability": 80,
      "confidence": 77
     },
     "stars": 4,
     "confidence": "Medium",
-    "explanation": "比中位價便宜 41%，屬近期低點（價格 91）、直飛、飛行時間資料累積中、資料6 天前由 Google Flights (Bright Data) 更新（新鮮度 57、來源可信度 80）。綜合決策分 76、信心 Medium。",
+    "explanation": "比中位價便宜 41%，屬近期低點（價格 91）、直飛、飛行時間資料累積中、資料6 天前由 Google Flights (Bright Data) 更新（新鮮度 56、來源可信度 80）。綜合決策分 76、信心 Medium。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -8773,7 +8773,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "ranked_results": [
@@ -8795,13 +8795,13 @@
      "link": "",
      "provider": "chocodata",
      "raw_quality_score": 0.7,
-     "score": 0.8593,
+     "score": 0.8555,
      "score_components": {
       "price": 0.9956,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.9892,
+      "freshness": 0.9705,
       "reliability": 0.8
      },
      "decision_score": 83,
@@ -8809,7 +8809,7 @@
      "confidence": "High"
     },
     {
-     "price": 5514.0,
+     "price": 5614.0,
      "currency": "TWD",
      "route": "KHH-OKA",
      "source": "google",
@@ -8820,50 +8820,19 @@
      ],
      "departure_time": null,
      "arrival_time": null,
-     "depart_date": "2027-01-05",
-     "return_date": "2027-01-11",
-     "observed_at": "2026-12-14T07:17:42+00:00",
-     "link": "",
-     "provider": "chocodata",
-     "raw_quality_score": 0.7,
-     "score": 0.8614,
-     "score_components": {
-      "price": 0.9842,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.9999,
-      "reliability": 0.8
-     },
-     "decision_score": 82,
-     "stars": 4,
-     "confidence": "High"
-    },
-    {
-     "price": 5533.0,
-     "currency": "TWD",
-     "route": "KHH-OKA",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-12",
-     "return_date": "2027-01-15",
-     "observed_at": "2026-12-13T14:17:50+00:00",
+     "depart_date": "2027-02-16",
+     "return_date": "2027-02-26",
+     "observed_at": "2026-12-14T09:17:57+00:00",
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8521,
+     "score": 0.8574,
      "score_components": {
-      "price": 0.9834,
+      "price": 0.9802,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9544,
+      "freshness": 0.9866,
       "reliability": 0.8
      },
      "decision_score": 81,
@@ -8888,13 +8857,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8066,
+     "score": 0.8028,
      "score_components": {
       "price": 0.9958,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.7053,
+      "freshness": 0.6866,
       "reliability": 0.8
      },
      "decision_score": 78,
@@ -8902,7 +8871,7 @@
      "confidence": "High"
     },
     {
-     "price": 6452.0,
+     "price": 6441.0,
      "currency": "TWD",
      "route": "KHH-OKA",
      "source": "google",
@@ -8915,17 +8884,79 @@
      "arrival_time": null,
      "depart_date": "2027-01-10",
      "return_date": "2027-01-15",
-     "observed_at": "2026-12-13T11:17:51+00:00",
+     "observed_at": "2026-12-14T12:17:55+00:00",
      "link": "",
-     "provider": "chocodata",
+     "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8307,
+     "score": 0.8406,
      "score_components": {
-      "price": 0.9471,
+      "price": 0.9475,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.9463,
+      "freshness": 0.9946,
+      "reliability": 0.8
+     },
+     "decision_score": 78,
+     "stars": 4,
+     "confidence": "High"
+    },
+    {
+     "price": 6457.0,
+     "currency": "TWD",
+     "route": "KHH-OKA",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-12",
+     "return_date": "2027-01-17",
+     "observed_at": "2026-12-14T14:17:43+00:00",
+     "link": "",
+     "provider": "chocodata",
+     "raw_quality_score": 0.7,
+     "score": 0.8484,
+     "score_components": {
+      "price": 0.9469,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.9999,
+      "reliability": 0.8
+     },
+     "decision_score": 78,
+     "stars": 4,
+     "confidence": "High"
+    },
+    {
+     "price": 6460.0,
+     "currency": "TWD",
+     "route": "KHH-OKA",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-05",
+     "return_date": "2027-01-10",
+     "observed_at": "2026-12-14T10:17:50+00:00",
+     "link": "",
+     "provider": "chocodata",
+     "raw_quality_score": 0.7,
+     "score": 0.8462,
+     "score_components": {
+      "price": 0.9468,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.9892,
       "reliability": 0.8
      },
      "decision_score": 77,
@@ -8950,13 +8981,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7818,
+     "score": 0.7781,
      "score_components": {
       "price": 1.0,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.574,
+      "freshness": 0.5553,
       "reliability": 0.8
      },
      "decision_score": 76,
@@ -8981,13 +9012,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7976,
+     "score": 0.7939,
      "score_components": {
       "price": 0.909,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.8124,
+      "freshness": 0.7937,
       "reliability": 0.8
      },
      "decision_score": 70,
@@ -9012,13 +9043,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7668,
+     "score": 0.763,
      "score_components": {
       "price": 0.9249,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.6303,
+      "freshness": 0.6116,
       "reliability": 0.8
      },
      "decision_score": 68,
@@ -9043,44 +9074,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8135,
+     "score": 0.8098,
      "score_components": {
       "price": 0.8655,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.9678,
-      "reliability": 0.8
-     },
-     "decision_score": 68,
-     "stars": 3,
-     "confidence": "High"
-    },
-    {
-     "price": 9014.0,
-     "currency": "TWD",
-     "route": "KHH-OKA",
-     "source": "google",
-     "stops": 0,
-     "duration": 100,
-     "airline": [
-      "GK"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-03-05",
-     "return_date": "2027-03-10",
-     "observed_at": "2026-12-06T15:32:29+00:00",
-     "link": "",
-     "provider": "serpapi",
-     "raw_quality_score": 0.85,
-     "score": 0.7856,
-     "score_components": {
-      "price": 0.8458,
-      "duration": 1.0,
-      "stops": 1.0,
-      "airline": 0.58,
-      "freshness": 0.5077,
+      "freshness": 0.9491,
       "reliability": 0.8
      },
      "decision_score": 67,
@@ -9105,13 +9105,44 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7572,
+     "score": 0.7534,
      "score_components": {
       "price": 0.9051,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.6169,
+      "freshness": 0.5982,
+      "reliability": 0.8
+     },
+     "decision_score": 66,
+     "stars": 3,
+     "confidence": "Medium"
+    },
+    {
+     "price": 9014.0,
+     "currency": "TWD",
+     "route": "KHH-OKA",
+     "source": "google",
+     "stops": 0,
+     "duration": 100,
+     "airline": [
+      "GK"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-03-05",
+     "return_date": "2027-03-10",
+     "observed_at": "2026-12-06T15:32:29+00:00",
+     "link": "",
+     "provider": "serpapi",
+     "raw_quality_score": 0.85,
+     "score": 0.7818,
+     "score_components": {
+      "price": 0.8458,
+      "duration": 1.0,
+      "stops": 1.0,
+      "airline": 0.58,
+      "freshness": 0.489,
       "reliability": 0.8
      },
      "decision_score": 66,
@@ -9136,16 +9167,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7863,
+     "score": 0.7825,
      "score_components": {
       "price": 0.8734,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.8178,
+      "freshness": 0.7991,
       "reliability": 0.8
      },
-     "decision_score": 66,
+     "decision_score": 65,
      "stars": 3,
      "confidence": "High"
     },
@@ -9198,49 +9229,18 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7637,
+     "score": 0.7599,
      "score_components": {
       "price": 0.8655,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.7187,
+      "freshness": 0.7,
       "reliability": 0.8
      },
      "decision_score": 63,
      "stars": 3,
      "confidence": "High"
-    },
-    {
-     "price": 6415.0,
-     "currency": "TWD",
-     "route": "KHH-OKA",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-16",
-     "return_date": "2027-02-22",
-     "observed_at": "2026-11-25T05:17:52+00:00",
-     "link": "",
-     "provider": "scrapingant",
-     "raw_quality_score": 0.7,
-     "score": 0.669,
-     "score_components": {
-      "price": 0.9485,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.1,
-      "reliability": 0.8
-     },
-     "decision_score": 62,
-     "stars": 3,
-     "confidence": "Medium"
     },
     {
      "price": 8956.0,
@@ -9384,13 +9384,13 @@
      "link": "",
      "provider": "scrapingant",
      "raw_quality_score": 0.7,
-     "score": 0.7002,
+     "score": 0.6965,
      "score_components": {
       "price": 0.8365,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.4722,
+      "freshness": 0.4535,
       "reliability": 0.8
      },
      "decision_score": 55,
@@ -9415,13 +9415,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7208,
+     "score": 0.7171,
      "score_components": {
       "price": 0.8181,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.5874,
+      "freshness": 0.5687,
       "reliability": 0.8
      },
      "decision_score": 55,
@@ -9446,13 +9446,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.6286,
+     "score": 0.6249,
      "score_components": {
       "price": 0.8893,
       "duration": 0.0,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.3768,
+      "freshness": 0.3581,
       "reliability": 0.8
      },
      "decision_score": 54,
@@ -9584,37 +9584,6 @@
      "confidence": "Medium"
     },
     {
-     "price": 17260.0,
-     "currency": "TWD",
-     "route": "KHH-OKA",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-03",
-     "return_date": "2027-02-07",
-     "observed_at": "2026-12-10T23:17:44+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.656,
-     "score_components": {
-      "price": 0.5197,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.7856,
-      "reliability": 0.8
-     },
-     "decision_score": 44,
-     "stars": 1,
-     "confidence": "High"
-    },
-    {
      "price": 9273.0,
      "currency": "TWD",
      "route": "KHH-OKA",
@@ -9644,6 +9613,37 @@
      "decision_score": 43,
      "stars": 1,
      "confidence": "Medium"
+    },
+    {
+     "price": 17260.0,
+     "currency": "TWD",
+     "route": "KHH-OKA",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "IT"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-02-03",
+     "return_date": "2027-02-07",
+     "observed_at": "2026-12-10T23:17:44+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.6523,
+     "score_components": {
+      "price": 0.5197,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.62,
+      "freshness": 0.7669,
+      "reliability": 0.8
+     },
+     "decision_score": 43,
+     "stars": 1,
+     "confidence": "High"
     },
     {
      "price": 9482.0,
@@ -10182,7 +10182,7 @@
    "route_stats": {
     "min": 5535.0,
     "median": 8861.0,
-    "n": 100790
+    "n": 100831
    },
    "best_option": {
     "price": 7356.0,
@@ -10202,26 +10202,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.9201,
+    "score": 0.9164,
     "score_components": {
      "price": 1.0,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.9106,
+     "freshness": 0.8919,
      "reliability": 0.8
     },
     "decision_score": 84,
     "subscores": {
      "price": 73,
-     "freshness": 91,
+     "freshness": 89,
      "duration": 100,
      "source_reliability": 80,
      "confidence": 98
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 17%，屬近期低點（價格 73）、直飛、飛行 2h30m（時間 100）、資料33 小時前由 Google Flights (SerpAPI) 更新（新鮮度 91、來源可信度 80）。綜合決策分 84、信心 High。",
+    "explanation": "比中位價便宜 17%，屬近期低點（價格 73）、直飛、飛行 2h30m（時間 100）、資料40 小時前由 Google Flights (SerpAPI) 更新（新鮮度 89、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -10229,7 +10229,7 @@
      "depart_date": "2027-02-15",
      "return_date": "2027-02-24",
      "observed_at": "2026-12-12T21:58:21+00:00",
-     "observed_age": "33 小時前",
+     "observed_age": "40 小時前",
      "ranking_rule": "FIE v1 · BEST · 綜合最高分",
      "weights": {
       "price": 0.4,
@@ -10238,7 +10238,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "value_option": {
@@ -10259,26 +10259,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.9201,
+    "score": 0.9164,
     "score_components": {
      "price": 1.0,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.9106,
+     "freshness": 0.8919,
      "reliability": 0.8
     },
     "decision_score": 84,
     "subscores": {
      "price": 73,
-     "freshness": 91,
+     "freshness": 89,
      "duration": 100,
      "source_reliability": 80,
      "confidence": 98
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 17%，屬近期低點（價格 73）、直飛、飛行 2h30m（時間 100）、資料33 小時前由 Google Flights (SerpAPI) 更新（新鮮度 91、來源可信度 80）。綜合決策分 84、信心 High。",
+    "explanation": "比中位價便宜 17%，屬近期低點（價格 73）、直飛、飛行 2h30m（時間 100）、資料40 小時前由 Google Flights (SerpAPI) 更新（新鮮度 89、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -10286,7 +10286,7 @@
      "depart_date": "2027-02-15",
      "return_date": "2027-02-24",
      "observed_at": "2026-12-12T21:58:21+00:00",
-     "observed_age": "33 小時前",
+     "observed_age": "40 小時前",
      "ranking_rule": "FIE v1 · VALUE · 高CP值",
      "weights": {
       "price": 0.4,
@@ -10295,7 +10295,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "fastest_option": {
@@ -10316,26 +10316,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.9201,
+    "score": 0.9164,
     "score_components": {
      "price": 1.0,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.9106,
+     "freshness": 0.8919,
      "reliability": 0.8
     },
     "decision_score": 84,
     "subscores": {
      "price": 73,
-     "freshness": 91,
+     "freshness": 89,
      "duration": 100,
      "source_reliability": 80,
      "confidence": 98
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 17%，屬近期低點（價格 73）、直飛、飛行 2h30m（時間 100）、資料33 小時前由 Google Flights (SerpAPI) 更新（新鮮度 91、來源可信度 80）。綜合決策分 84、信心 High。",
+    "explanation": "比中位價便宜 17%，屬近期低點（價格 73）、直飛、飛行 2h30m（時間 100）、資料40 小時前由 Google Flights (SerpAPI) 更新（新鮮度 89、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -10343,7 +10343,7 @@
      "depart_date": "2027-02-15",
      "return_date": "2027-02-24",
      "observed_at": "2026-12-12T21:58:21+00:00",
-     "observed_age": "33 小時前",
+     "observed_age": "40 小時前",
      "ranking_rule": "FIE v1 · FASTEST · 飛行時間最短",
      "weights": {
       "price": 0.4,
@@ -10352,7 +10352,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "cheapest_option": {
@@ -10373,26 +10373,26 @@
     "link": "",
     "provider": "serpapi",
     "raw_quality_score": 0.85,
-    "score": 0.9201,
+    "score": 0.9164,
     "score_components": {
      "price": 1.0,
      "duration": 1.0,
      "stops": 1.0,
      "airline": 0.58,
-     "freshness": 0.9106,
+     "freshness": 0.8919,
      "reliability": 0.8
     },
     "decision_score": 84,
     "subscores": {
      "price": 73,
-     "freshness": 91,
+     "freshness": 89,
      "duration": 100,
      "source_reliability": 80,
      "confidence": 98
     },
     "stars": 4,
     "confidence": "High",
-    "explanation": "比中位價便宜 17%，屬近期低點（價格 73）、直飛、飛行 2h30m（時間 100）、資料33 小時前由 Google Flights (SerpAPI) 更新（新鮮度 91、來源可信度 80）。綜合決策分 84、信心 High。",
+    "explanation": "比中位價便宜 17%，屬近期低點（價格 73）、直飛、飛行 2h30m（時間 100）、資料40 小時前由 Google Flights (SerpAPI) 更新（新鮮度 89、來源可信度 80）。綜合決策分 84、信心 High。",
     "provenance": {
      "api": "Google Flights (SerpAPI)",
      "source": "google",
@@ -10400,7 +10400,7 @@
      "depart_date": "2027-02-15",
      "return_date": "2027-02-24",
      "observed_at": "2026-12-12T21:58:21+00:00",
-     "observed_age": "33 小時前",
+     "observed_age": "40 小時前",
      "ranking_rule": "FIE v1 · CHEAPEST · 價格最低",
      "weights": {
       "price": 0.4,
@@ -10409,7 +10409,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "ranked_results": [
@@ -10431,13 +10431,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.9201,
+     "score": 0.9164,
      "score_components": {
       "price": 1.0,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.9106,
+      "freshness": 0.8919,
       "reliability": 0.8
      },
      "decision_score": 84,
@@ -10462,13 +10462,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.9066,
+     "score": 0.9029,
      "score_components": {
       "price": 0.9962,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8498,
+      "freshness": 0.8311,
       "reliability": 0.8
      },
      "decision_score": 83,
@@ -10493,16 +10493,16 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.812,
+     "score": 0.8082,
      "score_components": {
       "price": 0.9581,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.4433,
+      "freshness": 0.4246,
       "reliability": 0.8
      },
-     "decision_score": 72,
+     "decision_score": 71,
      "stars": 3,
      "confidence": "High"
     },
@@ -10524,13 +10524,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8339,
+     "score": 0.8302,
      "score_components": {
       "price": 0.9112,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.9999,
+      "freshness": 0.9812,
       "reliability": 0.8
      },
      "decision_score": 67,
@@ -10555,13 +10555,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7607,
+     "score": 0.7569,
      "score_components": {
       "price": 0.9916,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.4829,
+      "freshness": 0.4642,
       "reliability": 0.8
      },
      "decision_score": 66,
@@ -10648,13 +10648,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7798,
+     "score": 0.776,
      "score_components": {
       "price": 0.9368,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.6946,
+      "freshness": 0.6758,
       "reliability": 0.8
      },
      "decision_score": 64,
@@ -10679,13 +10679,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7189,
+     "score": 0.7151,
      "score_components": {
       "price": 0.984,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.62,
-      "freshness": 0.2874,
+      "freshness": 0.2687,
       "reliability": 0.8
      },
      "decision_score": 62,
@@ -10741,47 +10741,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7705,
+     "score": 0.7667,
      "score_components": {
       "price": 0.9255,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.6678,
+      "freshness": 0.6491,
       "reliability": 0.8
      },
      "decision_score": 62,
-     "stars": 3,
-     "confidence": "High"
-    },
-    {
-     "price": 9199.0,
-     "currency": "TWD",
-     "route": "TPE-KIX",
-     "source": "google",
-     "stops": 0,
-     "duration": 150,
-     "airline": [
-      "GK"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-15",
-     "return_date": "2027-01-20",
-     "observed_at": "2026-12-02T02:03:31+00:00",
-     "link": "",
-     "provider": "serpapi",
-     "raw_quality_score": 0.85,
-     "score": 0.745,
-     "score_components": {
-      "price": 0.8974,
-      "duration": 1.0,
-      "stops": 1.0,
-      "airline": 0.58,
-      "freshness": 0.2144,
-      "reliability": 0.8
-     },
-     "decision_score": 61,
      "stars": 3,
      "confidence": "High"
     },
@@ -10817,6 +10786,37 @@
      "confidence": "High"
     },
     {
+     "price": 9199.0,
+     "currency": "TWD",
+     "route": "TPE-KIX",
+     "source": "google",
+     "stops": 0,
+     "duration": 150,
+     "airline": [
+      "GK"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-15",
+     "return_date": "2027-01-20",
+     "observed_at": "2026-12-02T02:03:31+00:00",
+     "link": "",
+     "provider": "serpapi",
+     "raw_quality_score": 0.85,
+     "score": 0.7412,
+     "score_components": {
+      "price": 0.8974,
+      "duration": 1.0,
+      "stops": 1.0,
+      "airline": 0.58,
+      "freshness": 0.1957,
+      "reliability": 0.8
+     },
+     "decision_score": 60,
+     "stars": 3,
+     "confidence": "High"
+    },
+    {
      "price": 7850.0,
      "currency": "TWD",
      "route": "TPE-KIX",
@@ -10834,13 +10834,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6941,
+     "score": 0.6904,
      "score_components": {
       "price": 0.9725,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.1937,
+      "freshness": 0.175,
       "reliability": 0.8
      },
      "decision_score": 59,
@@ -10865,13 +10865,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6871,
+     "score": 0.6834,
      "score_components": {
       "price": 0.9725,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.1588,
+      "freshness": 0.1401,
       "reliability": 0.8
      },
      "decision_score": 58,
@@ -10896,16 +10896,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.733,
+     "score": 0.7293,
      "score_components": {
       "price": 0.9088,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.5097,
+      "freshness": 0.491,
       "reliability": 0.8
      },
-     "decision_score": 58,
+     "decision_score": 57,
      "stars": 2,
      "confidence": "Medium"
     },
@@ -10927,13 +10927,13 @@
      "link": "",
      "provider": "scrapedo",
      "raw_quality_score": 0.85,
-     "score": 0.7332,
+     "score": 0.7295,
      "score_components": {
       "price": 0.8555,
       "duration": 1.0,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.2191,
+      "freshness": 0.2004,
       "reliability": 0.8
      },
      "decision_score": 56,
@@ -10958,44 +10958,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7103,
+     "score": 0.7065,
      "score_components": {
       "price": 0.8992,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.4026,
-      "reliability": 0.8
-     },
-     "decision_score": 55,
-     "stars": 2,
-     "confidence": "Medium"
-    },
-    {
-     "price": 9095.0,
-     "currency": "TWD",
-     "route": "TPE-KIX",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "IT"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-23",
-     "return_date": "2027-03-03",
-     "observed_at": "2026-12-03T18:17:49+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.6975,
-     "score_components": {
-      "price": 0.9031,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.62,
-      "freshness": 0.3222,
+      "freshness": 0.3839,
       "reliability": 0.8
      },
      "decision_score": 54,
@@ -11020,13 +10989,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7057,
+     "score": 0.7019,
      "score_components": {
       "price": 0.8922,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.3919,
+      "freshness": 0.3732,
       "reliability": 0.8
      },
      "decision_score": 54,
@@ -11034,30 +11003,30 @@
      "confidence": "Medium"
     },
     {
-     "price": 9550.0,
+     "price": 9095.0,
      "currency": "TWD",
      "route": "TPE-KIX",
      "source": "google",
      "stops": 0,
      "duration": null,
      "airline": [
-      "MM"
+      "IT"
      ],
      "departure_time": null,
      "arrival_time": null,
-     "depart_date": "2027-01-13",
-     "return_date": "2027-01-23",
-     "observed_at": "2026-12-05T04:17:58+00:00",
+     "depart_date": "2027-02-23",
+     "return_date": "2027-03-03",
+     "observed_at": "2026-12-03T18:17:49+00:00",
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7049,
+     "score": 0.6938,
      "score_components": {
-      "price": 0.8778,
+      "price": 0.9031,
       "duration": 0.5,
       "stops": 1.0,
-      "airline": 0.6,
-      "freshness": 0.4133,
+      "airline": 0.62,
+      "freshness": 0.3035,
       "reliability": 0.8
      },
      "decision_score": 53,
@@ -11090,6 +11059,37 @@
       "airline": 0.6,
       "freshness": 0.1,
       "reliability": 0.55
+     },
+     "decision_score": 52,
+     "stars": 2,
+     "confidence": "Medium"
+    },
+    {
+     "price": 9550.0,
+     "currency": "TWD",
+     "route": "TPE-KIX",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "MM"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-13",
+     "return_date": "2027-01-23",
+     "observed_at": "2026-12-05T04:17:58+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.7012,
+     "score_components": {
+      "price": 0.8778,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.6,
+      "freshness": 0.3946,
+      "reliability": 0.8
      },
      "decision_score": 52,
      "stars": 2,
@@ -11485,13 +11485,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6812,
+     "score": 0.6774,
      "score_components": {
       "price": 0.5877,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8124,
+      "freshness": 0.7937,
       "reliability": 0.8
      },
      "decision_score": 44,
@@ -11578,13 +11578,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7054,
+     "score": 0.7017,
      "score_components": {
       "price": 0.6799,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.7722,
+      "freshness": 0.7535,
       "reliability": 0.8
      },
      "decision_score": 43,
@@ -11609,13 +11609,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6643,
+     "score": 0.6605,
      "score_components": {
       "price": 0.5761,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.7481,
+      "freshness": 0.7294,
       "reliability": 0.8
      },
      "decision_score": 43,
@@ -11778,37 +11778,6 @@
      "confidence": "Medium"
     },
     {
-     "price": 11127.0,
-     "currency": "TWD",
-     "route": "TPE-KIX",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "MM"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-08",
-     "return_date": "2027-02-14",
-     "observed_at": "2026-12-01T23:17:48+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.6329,
-     "score_components": {
-      "price": 0.79,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.6,
-      "freshness": 0.207,
-      "reliability": 0.8
-     },
-     "decision_score": 40,
-     "stars": 1,
-     "confidence": "Medium"
-    },
-    {
      "price": 15582.0,
      "currency": "TWD",
      "route": "TPE-KIX",
@@ -11826,18 +11795,49 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6259,
+     "score": 0.6221,
      "score_components": {
       "price": 0.5419,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.6062,
+      "freshness": 0.5875,
       "reliability": 0.8
      },
      "decision_score": 40,
      "stars": 1,
-     "confidence": "High"
+     "confidence": "Medium"
+    },
+    {
+     "price": 11127.0,
+     "currency": "TWD",
+     "route": "TPE-KIX",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "MM"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-02-08",
+     "return_date": "2027-02-14",
+     "observed_at": "2026-12-01T23:17:48+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.6292,
+     "score_components": {
+      "price": 0.79,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.6,
+      "freshness": 0.1883,
+      "reliability": 0.8
+     },
+     "decision_score": 39,
+     "stars": 1,
+     "confidence": "Medium"
     },
     {
      "price": 14965.0,
@@ -11857,13 +11857,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6261,
+     "score": 0.6224,
      "score_components": {
       "price": 0.5762,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.5472,
+      "freshness": 0.5285,
       "reliability": 0.8
      },
      "decision_score": 39,
@@ -11902,37 +11902,6 @@
      "confidence": "Medium"
     },
     {
-     "price": 14250.0,
-     "currency": "TWD",
-     "route": "TPE-KIX",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "MM"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-23",
-     "return_date": "2027-01-26",
-     "observed_at": "2026-12-05T21:17:49+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.6224,
-     "score_components": {
-      "price": 0.616,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.6,
-      "freshness": 0.4588,
-      "reliability": 0.8
-     },
-     "decision_score": 38,
-     "stars": 1,
-     "confidence": "Medium"
-    },
-    {
      "price": 10330.0,
      "currency": "TWD",
      "route": "TPE-KIX",
@@ -11958,6 +11927,37 @@
       "airline": 0.55,
       "freshness": 0.1,
       "reliability": 0.55
+     },
+     "decision_score": 37,
+     "stars": 1,
+     "confidence": "Medium"
+    },
+    {
+     "price": 14250.0,
+     "currency": "TWD",
+     "route": "TPE-KIX",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "MM"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-23",
+     "return_date": "2027-01-26",
+     "observed_at": "2026-12-05T21:17:49+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.6186,
+     "score_components": {
+      "price": 0.616,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.6,
+      "freshness": 0.4401,
+      "reliability": 0.8
      },
      "decision_score": 37,
      "stars": 1,
@@ -12043,13 +12043,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6191,
+     "score": 0.6154,
      "score_components": {
       "price": 0.7563,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.207,
+      "freshness": 0.1883,
       "reliability": 0.8
      },
      "decision_score": 36,
@@ -12136,16 +12136,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5806,
+     "score": 0.5769,
      "score_components": {
       "price": 0.631,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.2338,
+      "freshness": 0.2151,
       "reliability": 0.8
      },
-     "decision_score": 34,
+     "decision_score": 33,
      "stars": 1,
      "confidence": "Medium"
     },
@@ -12438,7 +12438,7 @@
    "route_stats": {
     "min": 5612.0,
     "median": 9850.0,
-    "n": 151111
+    "n": 151160
    },
    "best_option": {
     "price": 8747.0,
@@ -12458,26 +12458,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.8493,
+    "score": 0.8456,
     "score_components": {
      "price": 0.969,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.6,
-     "freshness": 0.9758,
+     "freshness": 0.9571,
      "reliability": 0.8
     },
     "decision_score": 72,
     "subscores": {
      "price": 63,
-     "freshness": 98,
+     "freshness": 96,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 86
+     "confidence": 85
     },
     "stars": 3,
     "confidence": "High",
-    "explanation": "比中位價便宜 11%（價格 63）、直飛、飛行時間資料累積中、資料9 小時前由 Google Flights (Bright Data) 更新（新鮮度 98、來源可信度 80）。綜合決策分 72、信心 High。",
+    "explanation": "比中位價便宜 11%（價格 63）、直飛、飛行時間資料累積中、資料16 小時前由 Google Flights (Bright Data) 更新（新鮮度 96、來源可信度 80）。綜合決策分 72、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -12485,7 +12485,7 @@
      "depart_date": "2027-02-17",
      "return_date": "2027-02-24",
      "observed_at": "2026-12-13T22:17:41+00:00",
-     "observed_age": "9 小時前",
+     "observed_age": "16 小時前",
      "ranking_rule": "FIE v1 · BEST · 綜合最高分",
      "weights": {
       "price": 0.4,
@@ -12494,7 +12494,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "value_option": {
@@ -12515,26 +12515,26 @@
     "link": "",
     "provider": "brightdata",
     "raw_quality_score": 0.7,
-    "score": 0.8493,
+    "score": 0.8456,
     "score_components": {
      "price": 0.969,
      "duration": 0.5,
      "stops": 1.0,
      "airline": 0.6,
-     "freshness": 0.9758,
+     "freshness": 0.9571,
      "reliability": 0.8
     },
     "decision_score": 72,
     "subscores": {
      "price": 63,
-     "freshness": 98,
+     "freshness": 96,
      "duration": 50,
      "source_reliability": 80,
-     "confidence": 86
+     "confidence": 85
     },
     "stars": 3,
     "confidence": "High",
-    "explanation": "比中位價便宜 11%（價格 63）、直飛、飛行時間資料累積中、資料9 小時前由 Google Flights (Bright Data) 更新（新鮮度 98、來源可信度 80）。綜合決策分 72、信心 High。",
+    "explanation": "比中位價便宜 11%（價格 63）、直飛、飛行時間資料累積中、資料16 小時前由 Google Flights (Bright Data) 更新（新鮮度 96、來源可信度 80）。綜合決策分 72、信心 High。",
     "provenance": {
      "api": "Google Flights (Bright Data)",
      "source": "google",
@@ -12542,7 +12542,7 @@
      "depart_date": "2027-02-17",
      "return_date": "2027-02-24",
      "observed_at": "2026-12-13T22:17:41+00:00",
-     "observed_age": "9 小時前",
+     "observed_age": "16 小時前",
      "ranking_rule": "FIE v1 · VALUE · 高CP值",
      "weights": {
       "price": 0.4,
@@ -12551,7 +12551,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "fastest_option": {
@@ -12608,7 +12608,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "cheapest_option": {
@@ -12665,7 +12665,7 @@
       "source_reliability": 0.15,
       "confidence": 0.15
      },
-     "decided_at": "2026-12-14T07:19:57+00:00"
+     "decided_at": "2026-12-14T14:18:56+00:00"
     }
    },
    "ranked_results": [
@@ -12687,13 +12687,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8493,
+     "score": 0.8456,
      "score_components": {
       "price": 0.969,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.9758,
+      "freshness": 0.9571,
       "reliability": 0.8
      },
      "decision_score": 72,
@@ -12749,13 +12749,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7919,
+     "score": 0.7882,
      "score_components": {
       "price": 0.9719,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.6838,
+      "freshness": 0.6651,
       "reliability": 0.8
      },
      "decision_score": 67,
@@ -12780,13 +12780,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8082,
+     "score": 0.8045,
      "score_components": {
       "price": 0.9011,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.9142,
+      "freshness": 0.8955,
       "reliability": 0.8
      },
      "decision_score": 66,
@@ -12811,47 +12811,16 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.8046,
+     "score": 0.8009,
      "score_components": {
       "price": 0.871,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.949,
+      "freshness": 0.9303,
       "reliability": 0.8
      },
      "decision_score": 64,
-     "stars": 3,
-     "confidence": "High"
-    },
-    {
-     "price": 10536.0,
-     "currency": "TWD",
-     "route": "TPE-NRT",
-     "source": "google",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "TR"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-23",
-     "return_date": "2027-02-28",
-     "observed_at": "2026-12-12T00:17:49+00:00",
-     "link": "",
-     "provider": "brightdata",
-     "raw_quality_score": 0.7,
-     "score": 0.7862,
-     "score_components": {
-      "price": 0.859,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.6,
-      "freshness": 0.8526,
-      "reliability": 0.8
-     },
-     "decision_score": 62,
      "stars": 3,
      "confidence": "High"
     },
@@ -12873,16 +12842,47 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.806,
+     "score": 0.8023,
      "score_components": {
       "price": 0.8372,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.65,
-      "freshness": 0.9651,
+      "freshness": 0.9464,
       "reliability": 0.8
      },
      "decision_score": 62,
+     "stars": 3,
+     "confidence": "High"
+    },
+    {
+     "price": 10536.0,
+     "currency": "TWD",
+     "route": "TPE-NRT",
+     "source": "google",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "TR"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-02-23",
+     "return_date": "2027-02-28",
+     "observed_at": "2026-12-12T00:17:49+00:00",
+     "link": "",
+     "provider": "brightdata",
+     "raw_quality_score": 0.7,
+     "score": 0.7824,
+     "score_components": {
+      "price": 0.859,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.6,
+      "freshness": 0.8339,
+      "reliability": 0.8
+     },
+     "decision_score": 61,
      "stars": 3,
      "confidence": "High"
     },
@@ -12904,13 +12904,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.7421,
+     "score": 0.7383,
      "score_components": {
       "price": 0.8586,
       "duration": 0.6667,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.5077,
+      "freshness": 0.489,
       "reliability": 0.8
      },
      "decision_score": 60,
@@ -12935,13 +12935,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7749,
+     "score": 0.7712,
      "score_components": {
       "price": 0.8326,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8526,
+      "freshness": 0.8339,
       "reliability": 0.8
      },
      "decision_score": 59,
@@ -12966,13 +12966,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7803,
+     "score": 0.7765,
      "score_components": {
       "price": 0.8028,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.55,
-      "freshness": 0.9463,
+      "freshness": 0.9276,
       "reliability": 0.8
      },
      "decision_score": 59,
@@ -12997,13 +12997,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7465,
+     "score": 0.7427,
      "score_components": {
       "price": 0.8309,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.7133,
+      "freshness": 0.6946,
       "reliability": 0.8
      },
      "decision_score": 57,
@@ -13028,13 +13028,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7562,
+     "score": 0.7524,
      "score_components": {
       "price": 0.761,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.874,
+      "freshness": 0.8553,
       "reliability": 0.8
      },
      "decision_score": 54,
@@ -13059,13 +13059,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.658,
+     "score": 0.6542,
      "score_components": {
       "price": 0.9041,
       "duration": 0.0,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.5077,
+      "freshness": 0.489,
       "reliability": 0.8
      },
      "decision_score": 53,
@@ -13090,13 +13090,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.7521,
+     "score": 0.7484,
      "score_components": {
       "price": 0.7465,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.8794,
+      "freshness": 0.8607,
       "reliability": 0.8
      },
      "decision_score": 53,
@@ -13121,13 +13121,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6985,
+     "score": 0.6948,
      "score_components": {
       "price": 0.7984,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.5204,
+      "freshness": 0.5017,
       "reliability": 0.8
      },
      "decision_score": 51,
@@ -13152,13 +13152,13 @@
      "link": "",
      "provider": "scrapedo",
      "raw_quality_score": 0.85,
-     "score": 0.706,
+     "score": 0.7023,
      "score_components": {
       "price": 0.7447,
       "duration": 0.3333,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.7867,
+      "freshness": 0.768,
       "reliability": 0.8
      },
      "decision_score": 51,
@@ -13245,13 +13245,13 @@
      "link": "",
      "provider": "serpapi",
      "raw_quality_score": 0.85,
-     "score": 0.6757,
+     "score": 0.672,
      "score_components": {
       "price": 0.7496,
       "duration": 0.6667,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.3768,
+      "freshness": 0.3581,
       "reliability": 0.8
      },
      "decision_score": 49,
@@ -13414,37 +13414,6 @@
      "confidence": "Medium"
     },
     {
-     "price": 10840.0,
-     "currency": "TWD",
-     "route": "TPE-NRT",
-     "source": "google",
-     "stops": 0,
-     "duration": 195,
-     "airline": [
-      "MM"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-10",
-     "return_date": "2027-01-14",
-     "observed_at": "2026-12-03T06:58:01+00:00",
-     "link": "",
-     "provider": "serpapi",
-     "raw_quality_score": 0.85,
-     "score": 0.5925,
-     "score_components": {
-      "price": 0.8403,
-      "duration": 0.0,
-      "stops": 1.0,
-      "airline": 0.6,
-      "freshness": 0.2919,
-      "reliability": 0.8
-     },
-     "decision_score": 45,
-     "stars": 1,
-     "confidence": "High"
-    },
-    {
      "price": 11184.0,
      "currency": "TWD",
      "route": "TPE-NRT",
@@ -13489,17 +13458,17 @@
      "arrival_time": null,
      "depart_date": "2027-02-20",
      "return_date": "2027-03-01",
-     "observed_at": "2026-12-14T04:17:57+00:00",
+     "observed_at": "2026-12-14T11:17:49+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.6755,
+     "score": 0.6759,
      "score_components": {
       "price": 0.79,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.545,
+      "freshness": 0.5472,
       "reliability": 0.55
      },
      "decision_score": 45,
@@ -13524,17 +13493,17 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6888,
+     "score": 0.6851,
      "score_components": {
       "price": 0.5683,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8847,
+      "freshness": 0.866,
       "reliability": 0.8
      },
      "decision_score": 45,
-     "stars": 2,
+     "stars": 1,
      "confidence": "High"
     },
     {
@@ -13555,13 +13524,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5853,
+     "score": 0.5816,
      "score_components": {
       "price": 0.2653,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.8874,
+      "freshness": 0.8687,
       "reliability": 0.8
      },
      "decision_score": 45,
@@ -13586,13 +13555,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5749,
+     "score": 0.5712,
      "score_components": {
       "price": 0.2412,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8874,
+      "freshness": 0.8687,
       "reliability": 0.8
      },
      "decision_score": 45,
@@ -13631,6 +13600,37 @@
      "confidence": "Medium"
     },
     {
+     "price": 10840.0,
+     "currency": "TWD",
+     "route": "TPE-NRT",
+     "source": "google",
+     "stops": 0,
+     "duration": 195,
+     "airline": [
+      "MM"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-10",
+     "return_date": "2027-01-14",
+     "observed_at": "2026-12-03T06:58:01+00:00",
+     "link": "",
+     "provider": "serpapi",
+     "raw_quality_score": 0.85,
+     "score": 0.5888,
+     "score_components": {
+      "price": 0.8403,
+      "duration": 0.0,
+      "stops": 1.0,
+      "airline": 0.6,
+      "freshness": 0.2732,
+      "reliability": 0.8
+     },
+     "decision_score": 44,
+     "stars": 1,
+     "confidence": "High"
+    },
+    {
      "price": 16170.0,
      "currency": "TWD",
      "route": "TPE-NRT",
@@ -13648,13 +13648,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6575,
+     "score": 0.6537,
      "score_components": {
       "price": 0.5127,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.8151,
+      "freshness": 0.7964,
       "reliability": 0.8
      },
      "decision_score": 44,
@@ -13679,13 +13679,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.6474,
+     "score": 0.6437,
      "score_components": {
       "price": 0.4775,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.8365,
+      "freshness": 0.8178,
       "reliability": 0.8
      },
      "decision_score": 44,
@@ -13772,13 +13772,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.687,
+     "score": 0.6833,
      "score_components": {
       "price": 0.6212,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.7829,
+      "freshness": 0.7642,
       "reliability": 0.8
      },
      "decision_score": 43,
@@ -13934,6 +13934,37 @@
       "stops": 1.0,
       "airline": 0.6,
       "freshness": 0.1,
+      "reliability": 0.55
+     },
+     "decision_score": 42,
+     "stars": 1,
+     "confidence": "Medium"
+    },
+    {
+     "price": 15544.0,
+     "currency": "TWD",
+     "route": "TPE-NRT",
+     "source": "aviasales",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "GK"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-02-07",
+     "return_date": "2027-02-14",
+     "observed_at": "2026-12-14T14:17:45+00:00",
+     "link": "",
+     "provider": "travelpayouts",
+     "raw_quality_score": 0.7,
+     "score": 0.6803,
+     "score_components": {
+      "price": 0.5511,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.58,
+      "freshness": 0.997,
       "reliability": 0.55
      },
      "decision_score": 42,
@@ -14206,13 +14237,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.3903,
+     "score": 0.3866,
      "score_components": {
       "price": 0.0,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.3865,
+      "freshness": 0.3678,
       "reliability": 0.8
      },
      "decision_score": 36,
@@ -14268,13 +14299,13 @@
      "link": "",
      "provider": "brightdata",
      "raw_quality_score": 0.7,
-     "score": 0.5775,
+     "score": 0.5738,
      "score_components": {
       "price": 0.5685,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.3276,
+      "freshness": 0.3089,
       "reliability": 0.8
      },
      "decision_score": 35,
@@ -14295,17 +14326,17 @@
      "arrival_time": null,
      "depart_date": "2027-02-02",
      "return_date": "2027-02-09",
-     "observed_at": "2026-12-14T04:17:57+00:00",
+     "observed_at": "2026-12-14T11:17:49+00:00",
      "link": "",
      "provider": "travelpayouts",
      "raw_quality_score": 0.7,
-     "score": 0.5905,
+     "score": 0.5909,
      "score_components": {
       "price": 0.5471,
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.6,
-      "freshness": 0.545,
+      "freshness": 0.5472,
       "reliability": 0.55
      },
      "decision_score": 34,
@@ -14368,37 +14399,6 @@
       "stops": 1.0,
       "airline": 0.62,
       "freshness": 0.1,
-      "reliability": 0.55
-     },
-     "decision_score": 31,
-     "stars": 1,
-     "confidence": "Medium"
-    },
-    {
-     "price": 16650.0,
-     "currency": "TWD",
-     "route": "TPE-NRT",
-     "source": "aviasales",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "TR"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-01-20",
-     "return_date": "2027-01-30",
-     "observed_at": "2026-12-14T03:17:45+00:00",
-     "link": "",
-     "provider": "travelpayouts",
-     "raw_quality_score": 0.7,
-     "score": 0.538,
-     "score_components": {
-      "price": 0.4832,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.6,
-      "freshness": 0.3945,
       "reliability": 0.55
      },
      "decision_score": 31,
@@ -14488,6 +14488,37 @@
       "stops": 1.0,
       "airline": 0.6,
       "freshness": 0.1,
+      "reliability": 0.55
+     },
+     "decision_score": 28,
+     "stars": 1,
+     "confidence": "Medium"
+    },
+    {
+     "price": 16650.0,
+     "currency": "TWD",
+     "route": "TPE-NRT",
+     "source": "aviasales",
+     "stops": 0,
+     "duration": null,
+     "airline": [
+      "TR"
+     ],
+     "departure_time": null,
+     "arrival_time": null,
+     "depart_date": "2027-01-20",
+     "return_date": "2027-01-30",
+     "observed_at": "2026-12-14T09:17:59+00:00",
+     "link": "",
+     "provider": "travelpayouts",
+     "raw_quality_score": 0.7,
+     "score": 0.5086,
+     "score_components": {
+      "price": 0.4832,
+      "duration": 0.5,
+      "stops": 1.0,
+      "airline": 0.6,
+      "freshness": 0.2476,
       "reliability": 0.55
      },
      "decision_score": 28,
@@ -14642,37 +14673,6 @@
       "duration": 0.5,
       "stops": 1.0,
       "airline": 0.58,
-      "freshness": 0.1,
-      "reliability": 0.55
-     },
-     "decision_score": 26,
-     "stars": 1,
-     "confidence": "Medium"
-    },
-    {
-     "price": 16997.0,
-     "currency": "TWD",
-     "route": "TPE-NRT",
-     "source": "aviasales",
-     "stops": 0,
-     "duration": null,
-     "airline": [
-      "TR"
-     ],
-     "departure_time": null,
-     "arrival_time": null,
-     "depart_date": "2027-02-07",
-     "return_date": "2027-02-11",
-     "observed_at": "2026-11-27T07:17:50+00:00",
-     "link": "",
-     "provider": "travelpayouts",
-     "raw_quality_score": 0.7,
-     "score": 0.4716,
-     "score_components": {
-      "price": 0.4618,
-      "duration": 0.5,
-      "stops": 1.0,
-      "airline": 0.6,
       "freshness": 0.1,
       "reliability": 0.55
      },
