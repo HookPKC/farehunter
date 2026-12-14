@@ -12,17 +12,16 @@ google-flights2 的 getCalendarPicker 一次回 62 天、每天一筆「出發�
 
 這支只負責「挑」；抓取在 gflights2_flights.refresh_hints。
 
-**2026-12-14 起關閉**（ENABLED，ADR 0005）：同一段出發日期比，福岡、沖繩線索日的直飛沒有一趟低於
-門檻，冷門線警報幾乎都來自虎航官網線索、快取與固定日期。
+開關是 ENABLED（False＝不抓、不挑）。2026-12-14 曾因比較方法算錯被關掉、當天改回（ADR 0005 文末）。
 """
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-#: 總開關。2026-12-14 關閉：線索日常是虎航沒飛、直飛只剩傳統航空的日子（含轉機便宜≠直飛便宜）。
-#: 關閉時不抓 Picker（google-flights2 額度全留給警報驗證），pick 也不挑（資料庫裡的舊線索不用），
-#: 巡檢照「虎航官網線索 → 快取候選 → 固定日期」查。要再打開改成 True。
-ENABLED = False
+#: 總開關。False 時不抓 Picker、pick 也不挑（資料庫裡的舊線索不用），巡檢照「虎航官網線索 → 快取候選
+#: → 固定日期」查，log 是 skipped: off。2026-12-14 曾誤關（把住 5 晚的固定日期也算成線索日）；更正後
+#: 線索日比它讓出名額給的固定日期好得多（名古屋命中率最高），當天改回 True（ADR 0005）。
+ENABLED = True
 
 #: 抓 Picker 的航線。KHH-CTS 不抓：實測 4 天有 3 天是轉機價，挑出來多半白查。
 ROUTES = (("KHH", "OKA"), ("KHH", "NGO"), ("KHH", "FUK"))
