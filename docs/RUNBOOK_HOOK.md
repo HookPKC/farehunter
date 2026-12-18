@@ -111,7 +111,11 @@ git 太舊、沒有 `git restore` 時，把那一行換成
   另外推了 commit。沒有任何資料被改，隔天會自動重做。
 - 紅在「Run tests」→ 跟 Monitor 的測試是同一套，Monitor 也會紅，照 §0 處理。
 
-## 3c. fli Observe 紅燈時（觀察期，2026-10-26 起）
+## 3c. fli Observe 紅燈時（觀察期 2026-10-26～12-18，**已停用**）
+
+**2026-12-18 起已停用**（ADR 0003：四項標準全部 FAIL，Google 越來越常擋 GitHub 的 IP）。
+不會再有紅燈或失敗通知信；程式、測試與 `data/fli/` 都保留。要重新啟用：Actions → fli Observe →
+右上 ⋯ → **Enable workflow**。以下是啟用時的處理方式。
 
 **先記住：這支壞了不影響任何東西。** 抓價、LINE 警報、首頁看板都不讀它的資料
 （`data/fli/`），所以不用急。它是在試一個免費的 Google 實價來源（ADR 0003）。
