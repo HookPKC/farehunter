@@ -610,6 +610,53 @@ class Store:
                   AND provider IN ({marks}) AND return_date IS NOT NULL AND return_date != ''
                 ORDER BY price""", (observed_at, fare_class, *providers)).fetchall()
 
+    def google_rows_between(self, after: str, until: str, providers: tuple[str, ...],
+                            fare_class: str = "any") -> list:
+        """(after, until] 之間由這些供應商寫入的直飛 Google 實價，帶 observed_at。給巡檢警報看
+        「別的排程剛查到的價格」用（SerpAPI／Scrape.do，見 runner.EXTERNAL_PROVIDERS）。"""
+        marks = ",".join("?" * len(providers))
+        return self.conn.execute(
+            f"""SELECT origin, destination, depart_date, return_date, price, currency, carriers,
+                       stops, provider, observed_at
+                FROM observations
+                WHERE julianday(observed_at) > julianday(?) AND julianday(observed_at) <= julianday(?)
+                  AND source='google' AND fare_class=? AND stops=0
+                  AND provider IN ({marks}) AND return_date IS NOT NULL AND return_date != ''
+                ORDER BY price""", (after, until, fare_class, *providers)).fetchall()
+
+    def recent_trip_prices(self, origin: str, destination: str, depart_from: str, depart_to: str,
+                           since: str, before: str, min_nights: int, max_nights: int) -> list[float]:
+        """同期行情（seasonal）：出發日在 [depart_from, depart_to] 的各趟，取 [since, before) 內**最近
+        一次**查到的最低直飛 Google 實價。住 min～max 晚、出發日至少在觀測日 2 天後（跟警報條件一樣）。
+
+        不含 before 當下：要拿來判斷的那一筆不能算進自己的行情裡。"""
+        rows = self.conn.execute(
+            """SELECT price FROM (
+                 SELECT price, ROW_NUMBER() OVER (
+                          PARTITION BY depart_date, return_date
+                          ORDER BY julianday(observed_at) DESC) AS rk
+                 FROM (SELECT depart_date, return_date, observed_at, MIN(price) AS price
+                       FROM observations
+                       WHERE origin=? AND destination=? AND source='google' AND fare_class='any'
+                         AND stops=0 AND return_date IS NOT NULL AND return_date != ''
+                         AND depart_date BETWEEN ? AND ?
+                         AND julianday(return_date) - julianday(depart_date) BETWEEN ? AND ?
+                         AND depart_date >= date(observed_at, '+2 day')
+                         AND julianday(observed_at) >= julianday(?)
+                         AND julianday(observed_at) < julianday(?)
+                       GROUP BY depart_date, return_date, observed_at))
+               WHERE rk = 1""",
+            (origin, destination, depart_from, depart_to, min_nights, max_nights, since, before)).fetchall()
+        return [r[0] for r in rows]
+
+    def alerts_by_reason_since(self, origin: str, destination: str, reason: str, since: str) -> int:
+        """這條線 since（含）之後以某個理由通知過幾則。"""
+        row = self.conn.execute(
+            """SELECT COUNT(*) FROM alerts WHERE origin=? AND destination=? AND reason=?
+               AND julianday(sent_at) >= julianday(?)""",
+            (origin, destination, reason, since)).fetchone()
+        return int(row[0])
+
     def full_floor(self, origin: str, destination: str, since: str, until: str,
                    min_nights: int, max_nights: int) -> tuple[float | None, int]:
         """[since, until) 寫入的傳統航空 Google 直飛實價的 (最低價, 筆數)；住 min～max 晚、

@@ -87,7 +87,44 @@ def test_out_of_range_stays_too_soon_and_old_rows_are_skipped(tmp_path, monkeypa
             at=(NOW - timedelta(hours=1)).isoformat(timespec="seconds"))     # 上一輪寫的
     _google(st, "KHH", "OKA", _d(40), _d(45), 5000.0, stops=1)               # 轉機
     _google(st, "KHH", "OKA", _d(41), _d(46), 5000.0, "CI", fare_class="full")
-    _google(st, "KHH", "OKA", _d(42), _d(47), 5000.0, provider="serpapi")   # 不是巡檢寫的
+    assert _run(st, monkeypatch) == (0, [])
+
+
+def test_prices_other_schedules_just_found_are_alerted_with_their_own_time(tmp_path, monkeypatch):
+    """SerpAPI、Scrape.do 在別的排程跑（FSC Snapshot、Verify Airlines），2026-12-23 前查到低價也不發：
+    30 天漏 4 趟，例如 12/22 的 TPE-NRT 2/16 出發 7,715。通知上寫它實際被查到的時間。"""
+    st = _store(tmp_path)
+    found = NOW - timedelta(minutes=40)
+    at = found.isoformat(timespec="seconds")
+    _google(st, "KHH", "OKA", _d(42), _d(47), 5000.0, "SL", provider="serpapi", at=at)
+    _google(st, "KHH", "OKA", _d(43), _d(48), 5100.0, "IT", provider="scrapedo", at=at)
+    states = []
+    monkeypatch.setattr(runner_mod, "notify", lambda o, v, s, **k: states.append(s) or ["telegram"])
+    monkeypatch.setattr(runner_mod, "channels_configured", lambda: True)
+    assert runner_mod._sweep_alerts(st, CFG, NOW, line_budget=None) == 2
+    assert [(s.state, s.selected_price, s.selected_observed_at) for s in states] == [
+        ("verified", 5000.0, found), ("verified", 5100.0, found)]
+
+
+def test_the_newest_price_of_a_trip_wins_over_an_older_cheaper_one(tmp_path, monkeypatch):
+    """40 分鐘前別的排程查到 5,000，這一輪同一趟已經漲回 6,400：照現在的價格發，不拿舊低價。"""
+    st = _store(tmp_path)
+    at = (NOW - timedelta(minutes=40)).isoformat(timespec="seconds")
+    _google(st, "KHH", "OKA", _d(42), _d(47), 5000.0, provider="serpapi", at=at)
+    _google(st, "KHH", "OKA", _d(42), _d(47), 6400.0)
+    n, sent = _run(st, monkeypatch)
+    assert n == 1 and sent[0][3] == 6400.0
+
+
+def test_prices_other_schedules_found_long_ago_or_not_direct_are_not(tmp_path, monkeypatch):
+    """超過 1 小時的跟過期的快取候選一樣，不主動通知（price_state.CANDIDATE_SLA_HOURS）。"""
+    st = _store(tmp_path)
+    old = (NOW - timedelta(minutes=61)).isoformat(timespec="seconds")
+    fresh = (NOW - timedelta(minutes=5)).isoformat(timespec="seconds")
+    _google(st, "KHH", "OKA", _d(42), _d(47), 5000.0, provider="serpapi", at=old)
+    _google(st, "KHH", "OKA", _d(43), _d(48), 5000.0, provider="serpapi", at=fresh, stops=1)
+    _google(st, "KHH", "OKA", _d(44), _d(49), 5000.0, "CI", provider="serpapi", at=fresh,
+            fare_class="full")
     assert _run(st, monkeypatch) == (0, [])
 
 

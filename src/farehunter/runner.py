@@ -15,7 +15,7 @@ from .travelpayouts import (TravelpayoutsClient, parse_offers, TravelpayoutsErro
                             TRANSPORT_ERROR)
 from .storage import Store, meaningfully_cheaper
 from .analyzer import Verdict, evaluate
-from .notify import notify, channels_configured, LineBudget
+from .notify import TW, notify, channels_configured, LineBudget
 from . import health
 from . import price_state
 from . import brightdata_flights as brightdata
@@ -23,12 +23,19 @@ from . import chocodata_flights as chocodata
 from . import scrapingant_flights as scrapingant
 from . import gflights2_flights as gflights2
 from . import calendar_hints
+from . import seasonal
 from . import tigerair_calendar
 from . import daily_digest
 from . import trip_watch
 from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS, Offer, stay_ok
 
 log = logging.getLogger(__name__)
+
+
+def _utc(stamp: str) -> datetime:
+    """observed_at 字串 → 帶時區的時間；沒寫時區的一律當 UTC。"""
+    ts = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    return ts if ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)
 
 
 def _resolve_state(store, offer, now, authoritative=None):
@@ -48,16 +55,12 @@ def _resolve_state(store, offer, now, authoritative=None):
         currency=offer.currency, not_after=now.isoformat(timespec="seconds"))
     ref = None
     if row is not None:
-        obs = row["observed_at"]
-        ts = datetime.fromisoformat(obs.replace("Z", "+00:00"))
-        if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=timezone.utc)
         ref = price_state.PriceObservation(
             origin=row["origin"], destination=row["destination"],
             depart_date=row["depart_date"], return_date=row["return_date"],
             price=row["price"], currency=row["currency"], carriers=row["carriers"],
             stops=row["stops"], fare_class=row["fare_class"],
-            source=row["source"], observed_at=ts)
+            source=row["source"], observed_at=_utc(row["observed_at"]))
     auth = None if authoritative is None else _as_observation(authoritative, now)
     return price_state.resolve_alert_price(cand, now, reference=ref, authoritative=auth)
 
@@ -111,6 +114,12 @@ def _verify_with_brightdata(store, verifier, offer, now, judge, csig, current):
     return pstate, eval_offer, verdict
 
 
+def _drop_ceiling(route: dict) -> float | None:
+    """big_drop 的價格上限＝固定門檻 × drop_max_ratio；沒設就不設上限（ADR 0006）。"""
+    threshold, ratio = route.get("absolute_threshold"), route.get("drop_max_ratio")
+    return threshold * ratio if threshold and ratio else None
+
+
 def _already_alerted(store, offer, pstate, verdict, csig) -> bool:
     return store.recently_alerted(
         offer.origin, offer.destination, offer.depart_date, pstate.selected_price,
@@ -151,16 +160,25 @@ def _downgrade_without_news(store, offer, pstate, csig) -> bool:
 SWEEP_PROVIDERS = (brightdata.PROVIDER, chocodata.PROVIDER, gflights2.PROVIDER,
                    scrapingant.PROVIDER)
 SWEEP_ALERT_MIN_LEAD_DAYS = 2
+#: 別的排程寫入的 Google 直飛實價：SerpAPI、Scrape.do（FSC Snapshot、Verify Airlines，每天各一次）。
+#: 2026-12-23 前巡檢警報只看本輪上面那幾家，這兩家查到的低價一則都沒發：30 天漏 4 趟，例如
+#: 12/22 查到 TPE-NRT 2027-02-16 出發 7,715（門檻 7,800）。現在由下一輪 monitor 一起判斷。
+EXTERNAL_PROVIDERS = ("serpapi", "scrapedo")
 
 
 def _sweep_alerts(store, cfg, now, line_budget) -> int:
-    """巡檢這一輪查到的直飛實價，低於門檻就發警報（只限 config 開了 sweep_alerts 的航線）。
+    """巡檢查到的直飛實價夠便宜就發警報（只限 config 開了 sweep_alerts 的航線）。
 
     警報原本只從 Aviasales 快取價觸發，Google 實價只拿來驗證；巡檢自己查到的低價只進資料庫
     和看板（2026-11-14：24 小時內有 19 趟低於門檻卻沒通知）。這些本身就是 Google 直飛實價，
     所以直接當「已驗證」：
-    - 只看門檻（absolute）。big_drop／new_low 的基準是快取價算的統計，拿實價去比會誤判。
-    - 住 2–10 晚、出發日至少 SWEEP_ALERT_MIN_LEAD_DAYS 天後；同一趟這輪只取最便宜的一筆。
+    - 看兩條規則：固定門檻（absolute），以及高於門檻、但以同一段出發日來說便宜的同期低價
+      （seasonal，ADR 0006）。big_drop／new_low 的基準是快取價算的統計，拿實價去比會誤判。
+    - 同期低價每條線每天（台灣日期）最多 per_route_daily 則，同一輪有好幾趟時先發比同期便宜最多
+      的；固定門檻不受這個上限影響。
+    - 除了本輪巡檢，也看 EXTERNAL_PROVIDERS 在 CANDIDATE_SLA_HOURS 內寫入的（跟快取候選同一個
+      「太舊不主動通知」標準），通知上的驗證時間寫它實際被查到的時間；上一輪看過的靠去重擋。
+    - 住 2–10 晚、出發日至少 SWEEP_ALERT_MIN_LEAD_DAYS 天後；同一趟取最新一次查到的最低價。
     - 去重跟快取那條路共用（同一趟、同航空 30 天內只發一次，除非再便宜 10%）。
     門檻是用快取價校準的：航線的門檻用實價重算過，才開 sweep_alerts（2026-11-16 先開 KHH-OKA）。
     """
@@ -170,48 +188,100 @@ def _sweep_alerts(store, cfg, now, line_budget) -> int:
     if not routes:
         return 0
     stamp = now.isoformat(timespec="seconds")
+    recent = (now - timedelta(hours=price_state.CANDIDATE_SLA_HOURS)).isoformat(timespec="seconds")
     earliest = (now.date() + timedelta(days=SWEEP_ALERT_MIN_LEAD_DAYS)).isoformat()
+    rows = [(r, now) for r in store.google_rows_at(stamp, SWEEP_PROVIDERS)]
+    rows += [(r, _utc(r["observed_at"]))
+             for r in store.google_rows_between(recent, stamp, EXTERNAL_PROVIDERS)]
     best: dict = {}
-    for r in store.google_rows_at(stamp, SWEEP_PROVIDERS):
+    for r, seen_at in rows:
         key = (r["origin"], r["destination"])
         if key not in routes or r["depart_date"] < earliest:
             continue
         if not stay_ok(r["depart_date"], r["return_date"]):
             continue
         trip = (*key, r["depart_date"], r["return_date"])
-        if trip not in best or r["price"] < best[trip]["price"]:
-            best[trip] = r
+        # 同一趟以最新一次查到的為準（別的排程查到的低價可能這一輪已經漲回去）；同一次查到好幾筆取最便宜
+        if trip not in best or (seen_at, -r["price"]) > (best[trip][1], -best[trip][0]["price"]):
+            best[trip] = (r, seen_at)
+
     sent_count = 0
-    for (o, d, dep, ret), r in sorted(best.items()):
-        threshold = routes[(o, d)]["absolute_threshold"]
+    in_season = []
+    for trip, (r, seen_at) in sorted(best.items(), key=lambda kv: kv[0]):
+        route = routes[trip[:2]]
+        threshold = route["absolute_threshold"]
         if r["price"] > threshold:
+            hit = _seasonal_hit(store, route, trip, r, seen_at)
+            if hit is not None:
+                in_season.append((*hit, trip, r, seen_at))
             continue
-        offer = Offer(origin=o, destination=d, depart_date=dep, return_date=ret,
-                      price=r["price"], currency=r["currency"], carriers=r["carriers"],
-                      stops=0, duration="", fare_class="any", source="google",
-                      provider=r["provider"])
-        pstate = _resolve_state(store, offer, now, authoritative=offer)
-        if pstate.state != price_state.VERIFIED:
-            continue                      # 理論上不會發生；不確定就不發
         verdict = Verdict(True, "absolute",
                           f"{r['price']:,.0f} {r['currency']} <= 門檻 {threshold:,.0f}")
-        csig = price_state.carrier_signature(offer.carriers)
-        if (_already_alerted(store, offer, pstate, verdict, csig)
-                or _same_departure_no_news(store, offer, pstate, verdict)):
+        if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget):
+            log.info("巡檢警報：%s→%s %s~%s %s %.0f（門檻 %.0f）",
+                     *trip, r["carriers"], r["price"], threshold)
+            sent_count += 1
+
+    midnight_tw = now.astimezone(TW).replace(hour=0, minute=0, second=0, microsecond=0)
+    since_midnight = midnight_tw.astimezone(timezone.utc).isoformat(timespec="seconds")
+    for ratio, verdict, daily_max, trip, r, seen_at in sorted(in_season, key=lambda h: h[0]):
+        if store.alerts_by_reason_since(*trip[:2], seasonal.REASON, since_midnight) >= daily_max:
             continue
-        sent = notify(offer, verdict, pstate, line_budget=line_budget)
-        if not sent and channels_configured():
-            log.error("巡檢警報發送失敗，下一輪巡檢查到時再發: %s→%s %s", o, d, dep)
-            store.note_notify_failure()
-            continue
-        store.record_alert(o, d, dep, pstate.selected_price, verdict.reason,
-                           return_date=ret, carrier_signature=csig,
-                           price_source=pstate.selected_source, price_status=pstate.state,
-                           reference_price=None, reference_observed_at=None)
-        log.info("巡檢警報：%s→%s %s~%s %s %.0f（門檻 %.0f）",
-                 o, d, dep, ret, offer.carriers, r["price"], threshold)
-        sent_count += 1
+        if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget):
+            log.info("同期低價警報：%s→%s %s~%s %s %.0f（同期中位數的 %.0f%%）",
+                     *trip, r["carriers"], r["price"], ratio * 100)
+            sent_count += 1
     return sent_count
+
+
+def _seasonal_hit(store, route: dict, trip: tuple, r, seen_at: datetime):
+    """高於固定門檻的實價是不是同期低價（ADR 0006）。是 → (價格／同期中位數, Verdict, 每天上限)；
+    不是、沒開或同期資料不夠 → None。同期行情只用這一筆被查到之前的價格。"""
+    rule = seasonal.rule_from(route)
+    if rule is None:
+        return None
+    o, d, dep, _ = trip
+    day, window = date.fromisoformat(dep), timedelta(days=rule.window_days)
+    prices = store.recent_trip_prices(
+        o, d, (day - window).isoformat(), (day + window).isoformat(),
+        (seen_at - timedelta(days=rule.lookback_days)).isoformat(timespec="seconds"),
+        seen_at.isoformat(timespec="seconds"), MIN_STAY_NIGHTS, MAX_STAY_NIGHTS)
+    level = seasonal.threshold(prices, route["absolute_threshold"], rule)
+    if level is None or r["price"] > level.limit:
+        return None
+    ratio = r["price"] / level.median
+    verdict = Verdict(True, seasonal.REASON,
+                      f"同期低價：{r['price']:,.0f} {r['currency']}，比出發日前後 {rule.window_days} 天的"
+                      f"中位數 {level.median:,.0f} 低 {(1 - ratio) * 100:.0f}%（共比 {level.samples} 趟）")
+    return ratio, verdict, rule.per_route_daily
+
+
+def _send_sweep_alert(store, trip: tuple, r, seen_at: datetime, now: datetime,
+                      verdict: Verdict, line_budget) -> bool:
+    """發一則巡檢警報並記下；去重擋下、沒送出去都回 False。seen_at＝這個實價被查到的時間。"""
+    o, d, dep, ret = trip
+    offer = Offer(origin=o, destination=d, depart_date=dep, return_date=ret,
+                  price=r["price"], currency=r["currency"], carriers=r["carriers"],
+                  stops=0, duration="", fare_class="any", source="google",
+                  provider=r["provider"])
+    observed = _as_observation(offer, seen_at)
+    pstate = price_state.resolve_alert_price(observed, now, authoritative=observed)
+    if pstate.state != price_state.VERIFIED:
+        return False                      # 沒有航空公司名稱等無法確認的情況；不確定就不發
+    csig = price_state.carrier_signature(offer.carriers)
+    if (_already_alerted(store, offer, pstate, verdict, csig)
+            or _same_departure_no_news(store, offer, pstate, verdict)):
+        return False
+    sent = notify(offer, verdict, pstate, line_budget=line_budget)
+    if not sent and channels_configured():
+        log.error("巡檢警報發送失敗，下一輪巡檢查到時再發: %s→%s %s", o, d, dep)
+        store.note_notify_failure()
+        return False
+    store.record_alert(o, d, dep, pstate.selected_price, verdict.reason,
+                       return_date=ret, carrier_signature=csig,
+                       price_source=pstate.selected_source, price_status=pstate.state,
+                       reference_price=None, reference_observed_at=None)
+    return True
 
 
 #: 傳統航空特價警報（_full_alerts）：比這條線近 FULL_FLOOR_DAYS 天傳統航空的最低價再便宜
@@ -462,6 +532,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
                     absolute_threshold=merged.get("absolute_threshold"),
                     drop_pct=merged.get("drop_pct", 25.0),
                     min_history=merged.get("min_history", 30),
+                    drop_max_price=_drop_ceiling(merged),
                 )
             route_recorded = 0
             route_empty = 0
