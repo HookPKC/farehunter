@@ -3,7 +3,8 @@
 Rules (any one triggers, checked in order):
   1. absolute   — price <= route's configured absolute threshold
   2. new_low    — price below the ROUTE's historical minimum (all departure dates)
-  3. big_drop   — price <= THIS DEPARTURE DATE's median * (1 - drop_pct/100)
+  3. big_drop   — price <= THIS DEPARTURE DATE's median * (1 - drop_pct/100),
+                  and price <= drop_max_price when a ceiling is configured
 
 每條規則的比較基準刻意不同，因為它們問的是不同的問題：
 
@@ -14,6 +15,8 @@ Rules (any one triggers, checked in order):
   big_drop 「這一天相對它自己平常的價格反常地便宜」——必須用單日基準。用整條
            航線的中位數會把淡旺季混算，對任何一天都不具代表性（實測 100 則
            big_drop 有 100 則的價格高於使用者自己設定的門檻）。
+           另設價格上限（ADR 0006）：連假的「平常」本來就貴，打七折還是貴
+           （2026-12-19～23 的大跌全是春節高雄飛東京 11,945～15,266）。
 
 The history requirement prevents day-one false positives: with no history,
 only the absolute threshold can fire.
@@ -37,7 +40,8 @@ def evaluate(offer: Offer, stats: dict, *,
              date_stats: Optional[dict] = None,
              absolute_threshold: Optional[float] = None,
              drop_pct: float = 25.0,
-             min_history: int = 30) -> Verdict:
+             min_history: int = 30,
+             drop_max_price: Optional[float] = None) -> Verdict:
     """stats = 整條航線的歷史（new_low 用）；date_stats = 該出發日的歷史（big_drop 用）。
 
     date_stats 為 None 時 big_drop 不觸發——寧可少發一則，也不要退回「拿全航線
@@ -60,7 +64,8 @@ def evaluate(offer: Offer, stats: dict, *,
     dn = (date_stats or {}).get("n") or 0
     if dn >= min_history:
         median = date_stats.get("median")
-        if median and price <= median * (1 - drop_pct / 100.0):
+        if (median and price <= median * (1 - drop_pct / 100.0)
+                and (drop_max_price is None or price <= drop_max_price)):
             pct = (1 - price / median) * 100
             return Verdict(True, "big_drop",
                            f"{price:,.0f} {offer.currency} 比 {offer.depart_date} 這天的"
