@@ -27,9 +27,9 @@ Pages 服務，SQLite（`prices.db`）存價，LINE 推播警報。
   同一行程，剩下的額度巡檢各航線最便宜的行程；每月 5,000 次免費、配速用到 95%，帳本在
   prices.db 的 `api_usage`（巡檢 24 小時內查過哪些行程記在 `api_checks`）。沒有
   `BRIGHTDATA_API_KEY` 時完全不碰。
-- **觀察中（不參與任何判斷）**：fli Google 日曆 `fli-observe`，跟在 fsc／verify 之後
-  每天約 2 次，只寫 `data/fli/*.jsonl.gz`、**不進 prices.db**（理由與第二階段標準見
-  ADR 0003）。看板、警報、健康檢查都不讀它。
+- **已停用（從沒參與過任何判斷）**：fli Google 日曆 `fli-observe`，2026-10-26～12-18 觀察，結論
+  **不採用**（Google 越來越常擋 GitHub 的 IP，ADR 0003）。資料留在 `data/fli/`、**不進 prices.db**；
+  看板、警報、健康檢查都不讀它。
 
 > 曾有第三層「Google 日曆實價」（SearchApi gcal-sweep／longrange-sweep）。
 > SearchApi 的額度是**一次性試用 100 次**（實測跨月不重置），2026-08 用盡且
@@ -167,23 +167,17 @@ monitor 每小時 `:17` 應產生一筆 `chore: price observations` commit。**�
   靠 Google 每 4–5 天抽查，所以健康狀態在 stale/dead 間跳。這條線仍值得留著：
   09 月前的 4 段快取票價每段都觸發門檻警報，且與 Google 價格吻合。KHH-CTS
   （每小時約 1–2 個出發日）是同類薄航線。**不要再試 `market` 參數**：2026-10-25
-  實測 12 個市場結果完全相同、11 個端點對 KHH-NGO 全空（ADR 0003）。冷門線的解法
-  改走 fli 觀察期（同一份 ADR）。
-- **fli Observe 紅燈 ≠ 監控故障**。它只寫 `data/fli/`，抓價、警報、看板都不讀；紅燈
-  代表這輪 fli 拿不到資料、被封鎖或讀不到 prices.db，處理見 RUNBOOK §3c。
-  `data/fli/` 的 `chore: fli observe` commit 每天約 2 筆，屬正常。打 Google 的 observe
-  job **刻意不進** `farehunter` 群組（只有 20 秒的 commit job 進），所以不會拖到 monitor；
-  別把 observe 也加進群組（理由見 ADR 0003「決定」）。
+  實測 12 個市場結果完全相同、11 個端點對 KHH-NGO 全空（ADR 0003）。冷門線改靠
+  每小時的 Google 實價巡檢（ADR 0004、0005），fli 試過不採用。
+- **fli Observe 已停用**（2026-12-18）：不會再有它的紅燈、失敗通知信和 `chore: fli observe`
+  commit。要重新啟用見 RUNBOOK §3c；啟用後紅燈仍 ≠ 監控故障（它只寫 `data/fli/`，抓價、警報、看板
+  都不讀）。打 Google 的 observe job **刻意不進** `farehunter` 群組（只有 20 秒的 commit job 進），
+  所以不會拖到 monitor；別把 observe 也加進群組（理由見 ADR 0003「決定」）。
 
 ## 7. 已知長期課題（P2，非急務）
 
-- **fli 觀察期**（ADR 0003）：2026-10-26 開始，預計 2026-11-09 跑
-  `python -m farehunter.fli_calendar report data/fli 15`（涵蓋 10-26 第一輪），四項標準都
-  PASS 才提第二階段（讓 fli 價格參與警報、逐步取代 SerpAPI）。日曆標準的計分規則
-  2026-10-26 修正過：出過錯的時段照算，只有每次都明確回空的才當成沒有班表（ADR 0003）；
-  看 `calendar_by_route` 找拖累的航線。2026-10-31 已排一次性提醒（2026-11-10 08:30 台灣）
-  到時跑這份報告並整理結論；沒收到提醒就照上面的指令手動跑。
-  觀察期間不要讓任何既有讀者讀 `data/fli/`。
+- **fli 觀察期**：已結束（2026-10-26～12-18，四項標準全部 FAIL，不採用，ADR 0003）。以後若想拿它
+  當「先查哪幾天」的線索，先用 `data/fli/` 回溯分析值不值得，再提案。既有讀者照舊不讀 `data/fli/`。
 
 - **prices.db 成長**：2026-10 已處理（ADR 0002）。出發日已過 30 天的觀測由
   `archive-db` 每日搬到 `archive/`，現行檔超過壓實大小 10% 才 VACUUM，預估

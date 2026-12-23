@@ -433,7 +433,7 @@ const RND100 = n => Math.round(n/100)*100;
 // 依來源回傳顯示字串：google→精確；快取→「約 X」(百位)
 const priceDisp = (n, src) => isCacheSrc(src) ? `約 ${fmt(RND100(n))}` : fmt(n);
 const WD = ["日","一","二","三","四","五","六"];
-const REASONS = {absolute:"低於設定門檻", new_low:"監控以來最低", big_drop:"比常見價低 25%+"};
+const REASONS = {absolute:"低於設定門檻", new_low:"監控以來最低", big_drop:"比常見價低 35%+", seasonal:"同期低價", full_drop:"傳統航空特價"};
 const AIRLINES = {IT:["台灣虎航","Tigerair Taiwan"],TR:["酷航","Scoot"],
   MM:["樂桃","Peach"],GK:["捷星日本","Jetstar Japan"],"7C":["濟州航空","Jeju Air"],
   TW:["德威航空","T'way Air"],LJ:["真航空","Jin Air"],RS:["首爾航空","Air Seoul"],
