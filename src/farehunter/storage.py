@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS line_sends (
 -- （那天沒有直飛、航空公司對不上）時 observations 裡不會留下任何東西，沒有這張表的話
 -- 下一輪又會查同一趟、每小時白花一次額度。24 小時內不重查；紀錄留 7 天，讓冷門線記得
 -- 哪些星期幾查了也沒有直飛（api_miss_trips）。每輪巡檢前刪掉更舊的，約一千多筆。
--- parsed＝頁面上解析得到航班：解析不到的頁面（驗證碼、改版）不能拿來判斷那天有沒有飛。
+-- parsed＝看得出那天有沒有飛（頁面上有航班，或 Google 明說沒有班次）；驗證碼、改版這種失敗的頁面是 0。
 CREATE TABLE IF NOT EXISTS api_checks (
     provider    TEXT NOT NULL,
     origin      TEXT NOT NULL,
@@ -705,7 +705,7 @@ class Store:
     def api_checked_since(self, provider: str, origin: str, destination: str,
                           depart_date: str, return_date: str, since: str, *,
                           parsed_only: bool = False) -> bool:
-        """since 之後這個供應商拿過這趟的頁面。parsed_only：只算解析得到航班的（parsed=1）。"""
+        """since 之後這個供應商拿過這趟的頁面。parsed_only：只算看得出結果的（parsed=1）。"""
         return self.conn.execute(
             f"""SELECT 1 FROM api_checks
                WHERE provider=? AND origin=? AND destination=? AND depart_date=?
