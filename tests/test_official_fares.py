@@ -137,3 +137,13 @@ def test_chocodata_starts_with_official_days_on_cold_routes(tmp_path):
     sw.queues = lambda c, _q=sw.queues: {r: q for r, q in _q(c).items() if r == ("KHH", "CTS")}
     sw.sweep([])
     assert asked == [("CTS", _d(30))] and sw.stats["official_hinted"] == 1
+
+
+def test_cold_routes_take_twice_as_many_official_days(tmp_path):
+    """前幾名 Bright Data 這輪多半查過了，冷門線巡檢往下多拿一倍。"""
+    sw = cd.ColdSweeper(_store(tmp_path), NOW, left=1, fetcher=lambda *a: _page())
+    trips = [(_d(30 + i), _d(35 + i)) for i in range(3 * of.PER_ROUTE)]
+    sw.official_hints = {("KHH", "CTS"): trips}
+    queue = sw.queues([])[("KHH", "CTS")]
+    assert [(dep, ret) for dep, ret, _ in queue[:2 * of.PER_ROUTE]] == trips[:2 * of.PER_ROUTE]
+    assert sw.stats["official_hinted"] == 2 * of.PER_ROUTE
