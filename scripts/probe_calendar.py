@@ -65,35 +65,52 @@ def redact(t, *keys):
     return t
 
 
-def brightdata(b):
-    key = os.environ["BRIGHTDATA_API_KEY"]
-    r = requests.post("https://api.brightdata.com/request", timeout=(10, 120),
-                      headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                      json={"zone": os.environ.get("BRIGHTDATA_ZONE") or "mcp_unlocker", "url": URL, "format": "raw",
-                            "method": "POST", "body": b, "headers": FORM})
+CHROME = {**FORM, "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                                "Chrome/143.0.0.0 Safari/537.36",
+          "accept": "*/*", "accept-language": "en-US,en;q=0.9", "origin": "https://www.google.com",
+          "referer": "https://www.google.com/travel/flights", "x-same-domain": "1"}
+
+
+def direct(b):
+    from curl_cffi import requests as cffi               # fli 用的同一種：模擬 Chrome 的連線指紋
+    return cffi.post(URL, data=b, headers=FORM, impersonate="chrome", timeout=40), ""
+
+
+def _zen(b, headers, **extra):
+    key = os.environ["ZENROWS_API_KEY"]
+    r = requests.post("https://api.zenrows.com/v1/", timeout=(10, 90), data=b, headers=headers,
+                      params={"apikey": key, "url": URL, "premium_proxy": "true", "proxy_country": "us", **extra})
     return r, key
 
 
-def zenrows(b):
-    key = os.environ["ZENROWS_API_KEY"]
-    r = requests.post("https://api.zenrows.com/v1/", timeout=(10, 90), data=b, headers=FORM,
-                      params={"apikey": key, "url": URL, "premium_proxy": "true", "proxy_country": "us",
-                              "custom_headers": "true"})
+def zen_plain(b):
+    return _zen(b, FORM)
+
+
+def zen_chrome(b):
+    return _zen(b, CHROME, custom_headers="true")
+
+
+def ant(b):
+    key = os.environ["SCRAPINGANT_API_KEY"]
+    r = requests.post("https://api.scrapingant.com/v2/general", timeout=(10, 90), data=b,
+                      params={"url": URL, "browser": "false", "proxy_country": "US"},
+                      headers={"x-api-key": key, "content-type": FORM["content-type"],
+                               **{f"Ant-{k}": v for k, v in CHROME.items()}})
     return r, key
 
 
 def main():
     con = sqlite3.connect("file:prices.db?mode=ro", uri=True)
     start = date.today() + timedelta(days=20)
-    jobs = [("Bright Data", brightdata, "KHH", "NRT", (5, 5)), ("Bright Data", brightdata, "KHH", "OKA", (5, 5)),
-            ("Bright Data", brightdata, "TPE", "KIX", (5, 5)), ("Bright Data 住 3–7 晚", brightdata, "KHH", "NRT", (3, 7)),
-            ("ZenRows", zenrows, "KHH", "NRT", (5, 5)), ("ZenRows", zenrows, "KHH", "OKA", (5, 5)),
-            ("ZenRows", zenrows, "TPE", "KIX", (5, 5))]
+    ways = [("GitHub 直接送", direct, 2), ("ZenRows 預設標頭", zen_plain, 2), ("ZenRows Chrome 標頭", zen_chrome, 2),
+            ("ScrapingAnt 1 點", ant, 3)]
+    jobs = [(n, f, o, d, (5, 5)) for n, f, k in ways for o, d in (("KHH", "NRT"), ("TPE", "KIX")) for _ in range(k)]
     for name, call, o, d, stay in jobs:
         b = body(o, d, start.isoformat(), (start + timedelta(days=60)).isoformat(), stay)
         try:
             r, key = call(b)
-        except (requests.RequestException, KeyError) as e:
+        except Exception as e:
             print(f"[{name}] {o}-{d}：失敗 {type(e).__name__}"); continue
         cost = r.headers.get("X-Request-Credits", "")
         line = f"[{name}] {o}-{d}：HTTP {r.status_code}，{len(r.content):,} bytes{f'，{cost} 點' if cost else ''}"
