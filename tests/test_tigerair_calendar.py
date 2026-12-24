@@ -1,4 +1,4 @@
-"""虎航官網日曆（tigerair_calendar、tigerair_fares 表、兩個巡檢的排序）的測試。零真實 API。
+"""虎航官網日曆（tigerair_calendar、tigerair_fares 表）的測試。零真實 API。挑線索與巡檢排序在 test_official_fares。
 
 conftest 已經把 tigerair_calendar.fetch 換成一律失敗；這裡要測抓取結果時一律明確傳 fetcher。
 """
@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from farehunter import brightdata_flights as bd                     # noqa: E402
-from farehunter import chocodata_flights as cd                      # noqa: E402
+from farehunter import official_fares as of                         # noqa: E402
 from farehunter import tigerair_calendar as tc                      # noqa: E402
 import farehunter.runner as runner_mod                              # noqa: E402
 from farehunter.models import Offer                                 # noqa: E402
@@ -134,94 +134,6 @@ def test_official_prices_never_reach_observations(tmp_path):
     assert st.conn.execute("SELECT COUNT(*) FROM observations_all").fetchone()[0] == 0
 
 
-# ---- 挑線索 ------------------------------------------------------------------------
-
-def _legs(out, back, o="KHH", d="OKA"):
-    """out／back：{幾天後: 單程價}。"""
-    legs = {(o, d, _d(n)): p for n, p in out.items()}
-    legs.update({(d, o, _d(n)): p for n, p in back.items()})
-    return legs
-
-
-def test_pairs_pick_the_cheapest_combination_per_departure_day():
-    legs = _legs({10: 999, 11: 3000, 12: 1500}, {13: 3000, 15: 999, 16: 999, 17: 1200})
-    got = tc.pairs(legs, "KHH", "OKA", earliest=_d(2), limit=3)
-    # 同價時取接近 5 晚的：10 號 → 15 號（5 晚）而不是 16 號；12 號 → 16 號（4 晚）而不是 15 號（3 晚）；
-    # 11 號 → 16 號（5 晚）。依加總排序：1,998、2,499、3,999
-    assert got == [(_d(10), _d(15)), (_d(12), _d(16)), (_d(11), _d(16))]
-
-
-def test_pairs_respect_the_stay_range_lead_time_and_cap():
-    legs = _legs({1: 500, 10: 999, 20: 999, 30: 4000}, {11: 500, 21: 500, 30: 999, 35: 500})
-    cap = 999 + 999 + tc.FEE_FLOOR
-    got = tc.pairs(legs, "KHH", "OKA", earliest=_d(2), cap=cap)
-    # 1 號太近；10 號只配得到 11 號（1 晚）或 21 號（11 晚），都不在 2–10 晚；
-    # 20 號住 10 晚、30 號回：999＋999＋稅費下限剛好等於上限 → 挑；30 號：4,000＋500＋1,000 > 上限
-    assert got == [(_d(20), _d(30))]
-    assert tc.pairs(legs, "KHH", "OKA", earliest=_d(2), cap=cap - 1) == []      # 稅費下限有算進去
-
-
-def test_hints_cover_only_routes_with_a_usable_pair():
-    legs = _legs({10: 999}, {15: 999})
-    got = tc.hints(legs, ROUTES, NOW, {}, limit=4)
-    assert got == {("KHH", "OKA"): [(_d(10), _d(15))]}
-
-
-def test_put_first_moves_existing_trips_forward_keeping_their_airline():
-    q = [(_d(40), _d(45), "IT"), (_d(10), _d(15), "GK"), (_d(50), _d(55), None)]
-    n = tc.put_first(q, [(_d(10), _d(15)), (_d(20), _d(25)), (_d(10), _d(15))])
-    assert n == 2
-    assert q == [(_d(10), _d(15), "GK"), (_d(20), _d(25), None),
-                 (_d(40), _d(45), "IT"), (_d(50), _d(55), None)]
-
-
-# ---- 巡檢的排序 --------------------------------------------------------------------
-
-def test_bright_data_checks_tigerair_days_first_and_writes_only_google_prices(tmp_path):
-    st = _store(tmp_path)
-    asked = []
-    v = bd.Verifier(st, NOW, allowance=2, clock=lambda: 0.0,
-                    fetcher=lambda o, d, dep, ret: asked.append((d, dep, ret)) or _page())
-    v.tiger_hints = {("TPE", "NRT"): [(_d(30), _d(35))]}
-    cache = [Offer("TPE", "NRT", _d(40), _d(45), 5500.0, "TWD", "IT", 0, "100")]
-    v.sweep(cache, [("TPE", "NRT")])
-    assert asked == [("NRT", _d(30), _d(35)), ("NRT", _d(40), _d(45))]
-    assert v.stats["tiger_hinted"] == 1
-    rows = st.conn.execute("SELECT price, source FROM observations").fetchall()
-    assert [tuple(r) for r in rows] == [(9000.0, "google")] * 2         # 寫的是查到的直飛實價
-
-
-def test_a_tigerair_day_without_a_direct_flight_leaves_no_price(tmp_path):
-    """只要直飛：線索日查不到直飛實價 → 什麼都不寫。"""
-    st = _store(tmp_path)
-    v = bd.Verifier(st, NOW, allowance=1, clock=lambda: 0.0,
-                    fetcher=lambda o, d, dep, ret: _page(nonstop=False))
-    v.tiger_hints = {("KHH", "OKA"): [(_d(30), _d(35))]}
-    v.sweep([], [("KHH", "OKA")])
-    assert st.conn.execute("SELECT COUNT(*) FROM observations").fetchone()[0] == 0
-
-
-def test_bright_data_takes_only_per_route_tigerair_days(tmp_path):
-    st = _store(tmp_path)
-    asked = []
-    v = bd.Verifier(st, NOW, allowance=1, clock=lambda: 0.0,
-                    fetcher=lambda o, d, dep, ret: asked.append(dep) or _page())
-    v.tiger_hints = {("TPE", "NRT"): [(_d(30 + i), _d(35 + i)) for i in range(10)]}
-    v.sweep([], [("TPE", "NRT")])
-    assert v.stats["tiger_hinted"] == tc.PER_ROUTE and asked == [_d(30)]
-
-
-def test_chocodata_starts_with_tigerair_days_on_cold_routes(tmp_path):
-    st = _store(tmp_path)
-    asked = []
-    sw = cd.ColdSweeper(st, NOW, left=1,
-                        fetcher=lambda o, d, dep, ret: asked.append((d, dep)) or _page())
-    sw.tiger_hints = {("KHH", "CTS"): [(_d(30), _d(35))]}
-    sw.queues = lambda c, _q=sw.queues: {r: q for r, q in _q(c).items() if r == ("KHH", "CTS")}
-    sw.sweep([])
-    assert asked == [("CTS", _d(30))] and sw.stats["tiger_hinted"] == 1
-
-
 # ---- runner ------------------------------------------------------------------------
 
 def _run(tmp_path, monkeypatch, tiger_fetch):
@@ -254,9 +166,9 @@ def test_runner_collects_and_hands_the_cheapest_tigerair_days_to_the_sweep(tmp_p
                 _row("KHH", "OKA", 21, 9999), _row("OKA", "KHH", 26, 9999)] if station == "KHH" else []
 
     summary, asked = _run(tmp_path, monkeypatch, fake)
-    assert summary["tigerair"]["written"] == 4 and summary["tigerair"]["hint_routes"] == 1
+    assert summary["tigerair"]["written"] == 4
     assert asked[0] == (_d(20), _d(25))                                  # 虎航線索最先查
-    assert (_d(21), _d(26)) not in asked                                 # 19,998＋稅費 > 上限，不挑
+    assert (_d(21), _d(26)) not in asked                                 # 19,998＋稅費超過上限，不挑
     st = Store(str(tmp_path / "prices.db"))
     assert st.conn.execute("SELECT COUNT(*) FROM observations WHERE price < 2000").fetchone()[0] == 0
 
@@ -267,7 +179,7 @@ def test_a_broken_tigerair_does_not_stop_the_run(tmp_path, monkeypatch):
 
     summary, asked = _run(tmp_path, monkeypatch, boom)
     assert summary["health"] is not None
-    assert summary["tigerair"]["errors"] == 2 and summary["tigerair"]["hint_routes"] == 0
+    assert summary["tigerair"]["errors"] == 2
     assert asked                                                         # 巡檢照舊
 
 
@@ -282,7 +194,7 @@ def test_only_dates_within_the_store_window_are_saved_but_hints_see_the_whole_ye
     assert stats["written"] == 1
     saved = [r[0] for r in st.conn.execute("SELECT depart_date FROM tigerair_fares")]
     assert saved == [_d(10)]
-    assert tc.hints(legs, ROUTES, NOW, {}, limit=4) == {("KHH", "OKA"): [(_d(far), _d(far + 5))]}
+    assert of.hints(legs, ROUTES, NOW, {}, limit=4) == {("KHH", "OKA"): [(_d(far), _d(far + 5))]}
 
 
 def test_old_history_keeps_only_the_latest_row_per_day(tmp_path):

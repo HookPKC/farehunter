@@ -174,7 +174,7 @@ def test_sweeper_writes_google_rows_under_its_own_provider(tmp_path):
     st = _store(tmp_path)
     asked = []
     sw = sa.Sweeper(st, NOW, left=1, fetcher=lambda o, d, dep, ret: asked.append((o, d, dep)) or _page())
-    sw.tiger_hints = {("KHH", "CTS"): [(_d(30), _d(35))]}
+    sw.official_hints = {("KHH", "CTS"): [(_d(30), _d(35))]}
     sw.queues = lambda c, _q=sw.queues: {r: q for r, q in _q(c).items() if r == ("KHH", "CTS")}
     sw.sweep([])
     assert asked == [("KHH", "CTS", _d(30))]                        # 虎航線索先查
@@ -189,13 +189,13 @@ def test_trips_any_sweeper_checked_today_are_skipped_both_ways(tmp_path):
     st.record_api_check(cd.PROVIDER, "KHH", "CTS", _d(30), _d(35), AT, parsed=True)    # ChocoData 查過
     asked = []
     sw = sa.Sweeper(st, NOW, left=1, fetcher=lambda o, d, dep, ret: asked.append(dep) or _page())
-    sw.tiger_hints = {("KHH", "CTS"): [(_d(30), _d(35)), (_d(31), _d(36))]}
+    sw.official_hints = {("KHH", "CTS"): [(_d(30), _d(35)), (_d(31), _d(36))]}
     sw.queues = lambda c, _q=sw.queues: {r: q for r, q in _q(c).items() if r == ("KHH", "CTS")}
     sw.sweep([])
     assert asked == [_d(31)]
     asked2 = []
     choco = cd.ColdSweeper(st, NOW, left=1, fetcher=lambda o, d, dep, ret: asked2.append(dep) or _page())
-    choco.tiger_hints = {("KHH", "CTS"): [(_d(31), _d(36)), (_d(32), _d(37))]}
+    choco.official_hints = {("KHH", "CTS"): [(_d(31), _d(36)), (_d(32), _d(37))]}
     choco.queues = lambda c, _q=choco.queues: {r: q for r, q in _q(c).items() if r == ("KHH", "CTS")}
     choco.sweep([])
     assert asked2 == [_d(32)]                                       # ScrapingAnt 剛查過的 31 號跳過
@@ -208,7 +208,7 @@ def test_another_sweepers_unparsable_page_does_not_block_but_its_own_does(tmp_pa
     st.record_api_check(cd.PROVIDER, "KHH", "CTS", _d(31), _d(36), AT, parsed=False)   # ChocoData 自己解析不到
     asked = []
     choco = cd.ColdSweeper(st, NOW, left=1, fetcher=lambda o, d, dep, ret: asked.append(dep) or _page())
-    choco.tiger_hints = {("KHH", "CTS"): [(_d(31), _d(36)), (_d(30), _d(35))]}
+    choco.official_hints = {("KHH", "CTS"): [(_d(31), _d(36)), (_d(30), _d(35))]}
     choco.queues = lambda c, _q=choco.queues: {r: q for r, q in _q(c).items() if r == ("KHH", "CTS")}
     choco.sweep([])
     assert asked == [_d(30)]                                        # 31 號自己查過；30 號別家沒解析到 → 照查
@@ -227,7 +227,7 @@ def test_a_trip_two_sweepers_could_not_parse_is_skipped_by_everyone(tmp_path):
                             (NOW - timedelta(days=8)).isoformat(timespec="seconds"), parsed=False)
     asked = []
     ant = sa.Sweeper(st, NOW, left=3, fetcher=lambda o, d, dep, ret: asked.append(dep) or _page())
-    ant.tiger_hints = {("KHH", "CTS"): [(_d(30), _d(35)), (_d(31), _d(36)), (_d(32), _d(37))]}
+    ant.official_hints = {("KHH", "CTS"): [(_d(30), _d(35)), (_d(31), _d(36)), (_d(32), _d(37))]}
     ant.queues = lambda c, _q=ant.queues: {r: q for r, q in _q(c).items() if r == ("KHH", "CTS")}
     ant.sweep([])
     assert asked[:2] == [_d(31), _d(32)]                   # 30 號跳過；31 號有一家解析到、32 號過了 7 天
@@ -256,7 +256,7 @@ def test_an_unparsable_page_logs_a_hint_not_the_page(tmp_path, caplog):
     st = _store(tmp_path)
     page = "<html><head><title>Before you continue to Google</title></head><body>consent</body></html>"
     sw = sa.Sweeper(st, NOW, left=1, fetcher=lambda *a: page)
-    sw.tiger_hints = {("KHH", "CTS"): [(_d(30), _d(35))]}
+    sw.official_hints = {("KHH", "CTS"): [(_d(30), _d(35))]}
     sw.queues = lambda c, _q=sw.queues: {r: q for r, q in _q(c).items() if r == ("KHH", "CTS")}
     with caplog.at_level(logging.WARNING):
         sw.sweep([])

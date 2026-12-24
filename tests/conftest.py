@@ -28,6 +28,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from farehunter import cheap_days as _cheap_days
+from farehunter import jetstar_calendar as _jetstar
 from farehunter import tigerair_calendar as _tigerair
 
 #: 清掉所有可能讓測試真的連外的金鑰。新增付費 API 時記得加進來。
@@ -90,6 +91,17 @@ def _no_real_tigerair(monkeypatch):
     """
     monkeypatch.setattr(_tigerair, "fetch", _tigerair_offline)
     monkeypatch.setattr(_tigerair, "PAUSE_S", 0)
+
+
+def _jetstar_offline(*a, **k):
+    raise _jetstar.JetstarError("tests never fetch Jetstar")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_jetstar(monkeypatch):
+    """捷星官網同樣不用金鑰，理由跟虎航一樣：測試一律抓不到，要測結果的明確傳 fetcher=。"""
+    monkeypatch.setattr(_jetstar, "fetch", _jetstar_offline)
+    monkeypatch.setattr(_jetstar, "PAUSE_S", 0)
 
 
 def google_page(title: str, results=None) -> str:

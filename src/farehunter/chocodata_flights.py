@@ -39,7 +39,7 @@ from .brightdata_flights import (MIN_LEAD_DAYS, RECHECK_HOURS, HIT_MEMORY_DAYS,
                                  MISS_MEMORY_DAYS, anchor_trips, page_hint, read_page, search_url,
                                  select, weekday_results)
 from .brightdata_flights import PROVIDER as BRIGHTDATA
-from . import calendar_hints, tigerair_calendar
+from . import calendar_hints, official_fares
 
 log = logging.getLogger(__name__)
 
@@ -162,10 +162,10 @@ class ColdSweeper:
         self.fetch = fetcher or self._default_fetch()
         self.clock = clock
         self.hint_caps: dict = {}     # 同 brightdata_flights.Verifier.hint_caps
-        self.tiger_hints: dict = {}   # 同 brightdata_flights.Verifier.tiger_hints（這裡取兩倍）
+        self.official_hints: dict = {}    # 同 brightdata_flights.Verifier.official_hints（這裡取兩倍）
         self.stats = {"allowance": self.left, "requests": 0, "ok": 0, "recorded": 0,
                       "no_direct": 0, "errors": 0, "exhausted": False, "hinted": 0,
-                      "tiger_hinted": 0}
+                      "official_hinted": 0}
 
     def _credits_back(self) -> None:
         """拿到頁面＝有點數。之前記過點數不足的話，代表額度重置了：清掉紀錄、記一筆 log。"""
@@ -222,9 +222,9 @@ class ColdSweeper:
                     limit=2 * calendar_hints.PER_ROUTE) if (dep, ret) not in have]
                 q[:0] = hinted
                 self.stats["hinted"] += len(hinted)
-            # 虎航官網日曆線索排最最前面（見 tigerair_calendar；取兩倍，理由同 Picker）
-            self.stats["tiger_hinted"] += tigerair_calendar.put_first(
-                q, self.tiger_hints.get((o, d), ())[:2 * tigerair_calendar.PER_ROUTE])
+            # 官網線索排最最前面（見 official_fares；取兩倍，理由同 Picker）
+            self.stats["official_hinted"] += official_fares.put_first(
+                q, self.official_hints.get((o, d), ())[:2 * official_fares.PER_ROUTE])
             need = TRIPS_PER_ROUTE - len(q)
             if need > 0:
                 have = {(dep, ret) for dep, ret, _ in q}

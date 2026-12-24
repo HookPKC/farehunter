@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from farehunter import brightdata_flights as bd                     # noqa: E402
 from farehunter import chocodata_flights as cd                      # noqa: E402
+from farehunter import official_fares                               # noqa: E402
 from farehunter import seasonal                                     # noqa: E402
 from farehunter import zenrows_flights as zr                        # noqa: E402
 import farehunter.runner as runner_mod                              # noqa: E402
@@ -312,7 +313,7 @@ def test_the_runner_fills_gaps_and_a_cheap_price_it_finds_alerts(tmp_path, monke
     con.close()
 
 
-def test_the_runner_passes_the_configured_season_rule_and_tigerair_fares(tmp_path, monkeypatch):
+def test_the_runner_passes_the_configured_season_rule_and_official_fares(tmp_path, monkeypatch):
     monkeypatch.setenv("ZENROWS_API_KEY", "k")
     legs = {("KHH", "NGO", _d(60)): 1000.0}
     monkeypatch.setattr(runner_mod.tigerair_calendar, "collect", lambda *a: (legs, {}))
@@ -326,7 +327,8 @@ def test_the_runner_passes_the_configured_season_rule_and_tigerair_fares(tmp_pat
 
     monkeypatch.setattr(zr, "GapSweeper", Spy)
     _run(tmp_path, monkeypatch, lambda *a: _page(), seasonal="{min_samples: 3}")
-    assert got["rule"] == seasonal.Rule(min_samples=3) and got["legs"] is legs
+    assert got["rule"] == seasonal.Rule(min_samples=3)
+    assert got["legs"] == official_fares.estimate(legs, {})          # 換成估計的含稅價
     assert got["routes"] == [("KHH", "NGO")]
 
 
