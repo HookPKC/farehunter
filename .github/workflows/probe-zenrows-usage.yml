@@ -1,0 +1,18 @@
+name: Probe ZenRows usage（一次性）
+# 只看額度查詢的欄位格式（不扣點），只在工作分支執行，做完就刪。
+on:
+  push:
+    branches: ["claude/funny-thompson-pu3xyg"]
+    paths: [".github/workflows/probe-zenrows-usage.yml", "scripts/probe_zenrows_usage.py"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q requests
+      - env:
+          ZENROWS_API_KEY: ${{ secrets.ZENROWS_API_KEY }}
+        run: python scripts/probe_zenrows_usage.py
