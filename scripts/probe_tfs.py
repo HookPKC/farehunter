@@ -16,18 +16,48 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from farehunter import brightdata_flights as bd     # noqa: E402
 
 
-def tfs(o, d, dep, ret, nonstop=True):
-    """Google Flights 網址的 tfs 參數（protobuf）：來回、1 位成人、經濟艙；nonstop＝只要直飛。"""
-    def seg(a, b, day):
-        body = b"\x12\x0a" + day.encode() + (b"\x28\x00" if nonstop else b"")
+def tfs(o, d, dep, ret, nonstop=(True, True)):
+    """Google Flights 網址的 tfs 參數（protobuf）：來回、1 位成人、經濟艙；nonstop＝(去程, 回程) 是否只要直飛。"""
+    def seg(a, b, day, only):
+        body = b"\x12\x0a" + day.encode() + (b"\x28\x00" if only else b"")
         body += b"\x6a\x07\x08\x01\x12\x03" + a.encode() + b"\x72\x07\x08\x01\x12\x03" + b.encode()
         return b"\x1a" + bytes([len(body)]) + body
-    raw = b"\x08\x1c\x10\x02" + seg(o, d, dep) + seg(d, o, ret) + b"\x40\x01\x48\x01\x70\x01\x98\x01\x01"
+    raw = b"\x08\x1c\x10\x02" + seg(o, d, dep, nonstop[0]) + seg(d, o, ret, nonstop[1]) + b"\x40\x01\x48\x01\x70\x01\x98\x01\x01"
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def tfs_url(o, d, dep, ret):
-    return f"https://www.google.com/travel/flights?tfs={tfs(o, d, dep, ret)}&curr=TWD&hl=en&gl=tw"
+def tfs_url(o, d, dep, ret, nonstop=(True, True)):
+    return f"https://www.google.com/travel/flights?tfs={tfs(o, d, dep, ret, nonstop)}&curr=TWD&hl=en&gl=tw"
+
+
+def ds1(page):
+    """ds:1 資料區塊：('錯誤'|'航班'|'沒有'|'看不懂', 航班列數, 去程直飛最低價)。"""
+    import json
+    import re
+    for m in re.finditer(r"AF_initDataCallback\((\{.*?\})\);", page, re.S):
+        b = m.group(1)
+        k = re.search(r"key:\s*'([^']+)'", b)
+        if not k or k.group(1) != "ds:1":
+            continue
+        if "ErrorResponse" in b:
+            return "錯誤（被節流）", 0, None
+        d = re.search(r"data:(.*?), sideChannel", b, re.S)
+        try:
+            pay = json.loads(d.group(1))
+        except (ValueError, AttributeError):
+            return "看不懂", 0, None
+        rows = [r for i in (2, 3) if isinstance(pay, list) and len(pay) > i and isinstance(pay[i], list) and pay[i]
+                for r in (pay[i][0] or [])]
+        best = None
+        for r in rows:
+            try:
+                price = r[1][0][-1]
+                if len(r[0][2]) == 1 and (best is None or price < best):
+                    best = price
+            except (IndexError, TypeError):
+                pass
+        return "航班", len(rows), best
+    return "沒有", 0, None
 
 
 def brightdata(url):
@@ -67,34 +97,23 @@ def once(call, url, trip):
 
 def main():
     con = sqlite3.connect("file:prices.db?mode=ro", uri=True)
-    rows = con.execute("""SELECT origin, destination, depart_date, return_date, MIN(price) FROM observations
+    pick = con.execute("""SELECT origin, destination, depart_date, return_date FROM observations
         WHERE source='google' AND fare_class='any' AND stops=0 AND observed_at >= datetime('now','-20 hours')
-          AND depart_date >= date('now','+3 day') GROUP BY 1,2,3,4 ORDER BY origin||destination, depart_date""").fetchall()
-    pick, seen = [], {}
-    for r in rows:
-        k = r[0] + r[1]
-        if seen.get(k, 0) < 2:
-            seen[k] = seen.get(k, 0) + 1; pick.append(r)
-    pick.sort(key=lambda r: (rows.index(r) * 7) % 13)
-    plan = [("ScrapingAnt", scrapingant, 8), ("Bright Data", brightdata, 8), ("ZenRows", zenrows, 4)]
-
-    def job(p):
-        name, call, n = p
-        lines, score = [], {"q": 0, "tfs": 0}
-        for i, (o, d, dep, ret, ref) in enumerate(pick[:n]):
-            trip = (o, d, dep, ret)
-            order = [("q", bd.search_url(*trip)), ("tfs", tfs_url(*trip))]
-            got = {}
-            for how, url in (order if i % 2 == 0 else order[::-1]):
-                got[how], note = once(call, url, trip)
-                score[how] += got[how] is not None
-                lines.append(f"  [{name}][{how:3}] {o}-{d} {dep}~{ret[5:]} {f'{got[how]:,.0f}' if got[how] else '✗'}（資料庫 {ref:,.0f}）{note}")
-        lines.append(f"★ {name}：q= {score['q']}/{min(n, len(pick))}，tfs= {score['tfs']}/{min(n, len(pick))}")
-        return lines
-
-    with ThreadPoolExecutor(3) as ex:
-        for lines in ex.map(job, plan):
-            print("\n".join(lines))
+          AND depart_date >= date('now','+3 day') GROUP BY 1,2 ORDER BY 1,2""").fetchall()
+    print("一、ScrapingAnt 的失敗頁，ds:1 裡有沒有航班")
+    for trip in pick[:7]:
+        try:
+            r = scrapingant(bd.search_url(*trip))
+        except Exception as e:
+            print("  連線錯誤", type(e).__name__); continue
+        n = len(bd.parse(r.text)) if r.status_code == 200 else 0
+        print(f"  {trip[0]}-{trip[1]}：HTTP {r.status_code}，畫面上 {n} 個行程；ds:1 {ds1(r.text)}；{bd.page_hint(r.text)[:60]}")
+    print("二、高雄⇄大阪 2/1～2/4 的價格，依限定方式（ZenRows）")
+    t = ("KHH", "KIX", "2027-02-01", "2027-02-04")
+    for label, url in (("q=（現在的寫法）", bd.search_url(*t)), ("tfs 不限轉機", tfs_url(*t, (False, False))),
+                       ("tfs 只限去程直飛", tfs_url(*t, (True, False))), ("tfs 去回都直飛", tfs_url(*t, (True, True)))):
+        got, note = once(zenrows, url, t)
+        print(f"  {label}：直飛最低 {f'{got:,.0f}' if got else '✗'}（{note}）")
 
 
 if __name__ == "__main__":
