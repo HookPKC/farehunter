@@ -47,6 +47,11 @@ config.yaml ──> runner ──> Aviasales Data API ──> parse ──> SQLi
 - **`big_drop`、`seasonal` 都有上限（門檻 × 1.25）** —— 春節、連假的「平常價」本來就貴，
   比它便宜三成還是 1 萬 2 以上，不算好價。
 
+### 直飛
+
+這裡的直飛是**去程和回程都直飛**，每個價格來源都這樣限定（2026-12-25 起；之前抓 Google 頁面的幾家只看去程，
+約 5–6% 的價格其實配轉機回程，見 ADR 0004 文末）。
+
 ### 停留天數
 
 只通知、只推薦住 **2–10 晚**的來回行程（`models.MIN_STAY_NIGHTS`／`MAX_STAY_NIGHTS`）。

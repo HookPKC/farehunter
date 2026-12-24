@@ -721,6 +721,19 @@ def test_a_weekday_is_judged_by_trips_of_the_same_length(tmp_path):
     assert known == (frozenset(), frozenset({SAT}))
 
 
+def test_trips_leaving_the_same_day_are_kept_apart_by_return(tmp_path):
+    st = _store(tmp_path)
+    at = (NOW - timedelta(days=1)).isoformat(timespec="seconds")
+    trips = [(DEP, (datetime.fromisoformat(DEP) + timedelta(days=n)).date().isoformat()) for n in (4, 5)]
+    for dep, ret in trips:
+        st.record_api_check("brightdata", "KHH", "NGO", dep, ret, at)                    # 查過、沒有直飛
+        st.record(Offer("KHH", "CTS", dep, ret, 9000.0, "TWD", "IT", 0, "", source="google",
+                        provider="brightdata"), observed_at=at)                         # 查到直飛
+    since = (NOW - timedelta(days=7)).isoformat()
+    assert sorted(t[:2] for t in st.api_miss_trips("brightdata", "KHH", "NGO", since)) == trips
+    assert sorted(t[:2] for t in st.google_nonstop_trips("KHH", "CTS", since)) == trips
+
+
 def test_cold_route_sweep_skips_weekdays_without_direct_flights(tmp_path):
     """接起來跑：週二落空過 → 巡檢不查週二；週三有飛 → 會查到週三。"""
     st = _store(tmp_path)
