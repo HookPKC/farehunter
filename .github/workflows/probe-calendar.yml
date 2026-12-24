@@ -1,0 +1,21 @@
+name: Probe calendar（一次性）
+# 一次性探測：Bright Data／ZenRows 能不能查 Google Flights 內部日曆（一次 61 天直飛價）。
+# 只在工作分支執行，唯讀，做完就刪。
+on:
+  push:
+    branches: ["claude/funny-thompson-pu3xyg"]
+    paths: [".github/workflows/probe-calendar.yml", "scripts/probe_calendar.py"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q requests
+      - env:
+          BRIGHTDATA_API_KEY: ${{ secrets.BRIGHTDATA_API_KEY }}
+          BRIGHTDATA_ZONE: ${{ secrets.BRIGHTDATA_ZONE }}
+          ZENROWS_API_KEY: ${{ secrets.ZENROWS_API_KEY }}
+        run: python scripts/probe_calendar.py
