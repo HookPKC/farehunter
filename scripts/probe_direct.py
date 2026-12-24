@@ -106,34 +106,50 @@ def fetch(call, url):
     return r.text, f"{time.monotonic() - t:.0f} 秒"
 
 
-def main():
-    """確定有直飛的行程，重複抓；只看「一個航班都沒有」的頁面長怎樣（會不會跟「那天沒直飛」混淆）。"""
-    con = sqlite3.connect("file:prices.db?mode=ro", uri=True)
-    rows = con.execute("""SELECT origin, destination, depart_date, return_date, COUNT(*) n FROM observations
-        WHERE source='google' AND fare_class='any' AND provider IN ('serpapi') AND observed_at >= datetime('now','-12 days')
-          AND depart_date >= date('now','+3 day') GROUP BY 1,2,3,4 ORDER BY 3""").fetchall()
-    trips = [r[:4] for r in rows][:12]
-    print(f"有直飛的行程 {len(trips)} 趟")
+def ds1_payload(page):
+    for m in re.finditer(r"AF_initDataCallback\((\{.*?\})\);", page, re.S):
+        b = m.group(1)
+        k = re.search(r"key:\s*'([^']+)'", b)
+        d = re.search(r"data:(.*?), sideChannel", b, re.S)
+        if k and k.group(1) == "ds:1" and d:
+            try:
+                return json.loads(d.group(1))
+            except ValueError:
+                return None
+    return None
 
-    def one(p):
-        name, call, t = p
-        page, note = fetch(call, tfs_url(*t))
-        if page is None:
-            return name, note, None
-        n = len(bd.parse(page))
-        title = (re.search(r"<title[^>]*>([^<]*)", page) or [None, ""])[1][:40]
-        return name, "有航班" if n else title, None if n else f"  [{name}] {t[0]}-{t[1]} {t[2][5:]}~{t[3][5:]} {summary(page)}"
-    jobs = [("BD", brightdata, t) for t in trips * 3] + [("Zen", zenrows, t) for t in trips[:6]]
-    ant = [("Ant", scrapingant, t) for t in trips[:10]]
-    with ThreadPoolExecutor(8) as ex, ThreadPoolExecutor(1) as solo:
-        res = list(ex.map(one, jobs)) if False else None
-        a, b = [ex.submit(one, j) for j in jobs], [solo.submit(one, j) for j in ant]
-        res = [f.result() for f in a + b]
-    for (name, kind), n in sorted(Counter((r[0], r[1]) for r in res).items()):
-        print(f"  {name}：{kind} × {n}")
-    for r in res:
-        if r[2] and "Find Cheap" not in r[2] and "Verifying" not in r[2]:
-            print(r[2])
+
+def main():
+    """沒有直飛的日子，ds:1 第 6 格與後面幾格是什麼；ScrapingAnt 抓有航班的行程會不會也空白。"""
+    none = [("KHH", "NGO", "2027-01-14", "2027-01-19"), ("KHH", "NGO", "2027-02-02", "2027-02-04"),
+            ("KHH", "CTS", "2027-01-13", "2027-01-17"), ("KHH", "FUK", "2027-04-25", "2027-04-27")]
+    good = [("KHH", "FUK", "2027-01-08", "2027-01-13"), ("TPE", "NRT", "2027-01-20", "2027-01-25"),
+            ("KHH", "NRT", "2027-01-20", "2027-01-25"), ("KHH", "NGO", "2027-01-20", "2027-01-25"),
+            ("KHH", "OKA", "2027-01-14", "2027-01-22")]
+
+    def bdlane(t):
+        for _ in range(3):
+            page, note = fetch(brightdata, tfs_url(*t))
+            pay = ds1_payload(page) if page else None
+            if pay and len(pay) > 7:
+                n = len(bd.parse(page))
+                tail = {k: shape(v) for k, v in enumerate(pay) if k > 7 and v is not None}
+                return (f"  {t[0]}-{t[1]} {t[2][5:]}~{t[3][5:]}：行程 {n}；[2] {shape(pay[2])} [3] {shape(pay[3])}；"
+                        f"[6]＝{json.dumps(pay[6], ensure_ascii=False)[:420]}；其他 {str(tail)[:260]}")
+        return f"  {t[0]}-{t[1]} {t[2][5:]}：三次都沒拿到（{note}）"
+
+    def antlane():
+        out = []
+        for t in good:
+            page, note = fetch(scrapingant, tfs_url(*t))
+            pay = ds1_payload(page) if page else None
+            out.append(f"  [Ant] {t[0]}-{t[1]} {t[2][5:]}：" + (f"行程 {len(bd.parse(page))}；ds:1 {shape(pay)[:200]}；" + summary(page)[:120] if page else note))
+        return out
+    with ThreadPoolExecutor(6) as ex:
+        a = [ex.submit(bdlane, t) for t in none + good[:2]]
+        b = ex.submit(antlane)
+        print("\n".join(f.result() for f in a))
+        print("\n".join(b.result()))
 
 
 if __name__ == "__main__":
