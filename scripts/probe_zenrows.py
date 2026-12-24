@@ -3,8 +3,7 @@
 只讀不寫：不改 prices.db、不 commit。最多 MAX_REQUESTS 個請求（免費方案每月 5,000 點）。
 - 從 prices.db 挑幾趟最近幾小時查過、有直飛實價的行程（優先二到四月出發、不同航線），用同一個
   search_url() 請 ZenRows 打開，用同一個 parse()／select() 解析，比對價格。
-- 設定由便宜到貴試：基本 1 點 → JS 5 點 → 住宅 IP 10 點 → JS＋住宅 25 點；失敗的行程才進下一級。
-  最後用自動模式（mode=auto）試一趟，看它自己選到哪一級、扣幾點。
+- 第二輪：全部用住宅 IP（10 點），斷線就等幾秒重試，量成功率。
 
 repo 是公開的，Actions 紀錄任何人都看得到：金鑰在網址參數裡，所以不印網址、不印回應原文，
 連線錯誤只印例外類型，錯誤訊息與 header 一律先遮掉金鑰。
@@ -25,14 +24,12 @@ from farehunter import chocodata_flights as cd      # noqa: E402
 
 API = "https://api.zenrows.com/v1/"
 MAX_REQUESTS = 16
-TRIPS = 6
+TRIPS = 10
 DEADLINE_S = 15 * 60
 US = {"premium_proxy": "true", "proxy_country": "us"}     # 固定美國：歐洲出口會碰到 Google 同意頁
-LEVELS = [("基本", {}),
-          ("JS", {"js_render": "true", "wait": "4000"}),
-          ("住宅 IP", US),
-          ("JS＋住宅 IP", {"js_render": "true", "wait": "4000", **US})]
-AUTO = ("自動", {"mode": "auto"})
+#: 第一輪結果：google.com 規定要用住宅 IP（REQS002），一頁 10 點；拿到的 2 頁價格完全相同，但常 0 秒斷線
+LEVELS = [("住宅 IP", US)]
+RETRY_WAITS_S = (3, 10)      # 斷線時等幾秒再試
 
 
 def _key() -> str:
@@ -66,12 +63,32 @@ def pick_trips(db_path: str) -> list[tuple]:
     return (first + rest)[:TRIPS]
 
 
+def _why(e: Exception) -> str:
+    """例外的層層類型名稱（ConnectionError＞ProtocolError＞ConnectionResetError）。只取類型，不含網址。"""
+    names, seen = [type(e).__name__], 0
+    while seen < 4:
+        seen += 1
+        inner = next((a for a in (getattr(e, "reason", None), *getattr(e, "args", ())) if isinstance(a, Exception)),
+                     None)
+        if inner is None:
+            break
+        e = inner
+        names.append(type(e).__name__)
+    return "＞".join(names)
+
+
 def scrape(key: str, url: str, extra: dict):
-    t = time.monotonic()
-    try:
-        r = requests.get(API, params={"apikey": key, "url": url, **extra}, timeout=(10, 150))
-    except requests.RequestException as e:
-        return None, f"連線錯誤 {type(e).__name__}，{time.monotonic() - t:.0f} 秒"
+    for wait in (*RETRY_WAITS_S, None):
+        t = time.monotonic()
+        try:
+            r = requests.get(API, params={"apikey": key, "url": url, **extra}, timeout=(10, 150))
+            break
+        except requests.RequestException as e:
+            why = _why(e)
+            if wait is None:
+                return None, f"連線錯誤 {why}，{time.monotonic() - t:.1f} 秒，重試後仍失敗"
+            print(f"      … 斷線 {why}（{time.monotonic() - t:.1f} 秒），等 {wait} 秒重試")
+            time.sleep(wait)
     info = f"HTTP {r.status_code}，{len(r.content):,} bytes，{time.monotonic() - t:.1f} 秒"
     heads = [f"{k}={v[:30]}" for k, v in r.headers.items()
              if any(w in k.lower() for w in ("cost", "credit", "concurrency"))]
@@ -124,8 +141,6 @@ def main() -> int:
         pending = failed
         if not pending:
             break
-    sent += 1
-    tally.setdefault(AUTO[0], []).append(check(key, trips[0], *AUTO))
     print(f"\n結論（共 {sent} 個請求）：", "；".join(f"{k} {sum(v)}/{len(v)}" for k, v in tally.items()))
     return 0
 
