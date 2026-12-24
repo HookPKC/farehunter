@@ -34,7 +34,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import requests
 
-from . import calendar_hints, tigerair_calendar
+from . import calendar_hints, official_fares
 from .models import Offer
 from .price_state import carrier_signature
 from .travelpayouts import FULL_SERVICE
@@ -344,8 +344,8 @@ class Verifier:
     provider = PROVIDER
     #: Picker 線索價的上限（(origin, dest) → 門檻×CAP_RATIO），runner 設定；沒設就不設上限
     hint_caps: dict = {}
-    #: 虎航官網日曆線索（(origin, dest) → [(去程日, 回程日)]），runner 設定；只取前 PER_ROUTE 個
-    tiger_hints: dict = {}
+    #: 航空公司官網線索（official_fares；(origin, dest) → [(去程日, 回程日)]），runner 設定；只取前 PER_ROUTE 個
+    official_hints: dict = {}
     label = "Bright Data"
     #: 警報驗證拿到解析不到航班的頁面時，同一輪再查幾次（見 verify_alert）。google-flights2 是
     #: JSON API，空結果就是沒有，子類別設 0。
@@ -553,12 +553,12 @@ class Verifier:
                     if (dep, ret) not in have]
                 q[:0] = hinted
                 self.stats["hinted"] = self.stats.get("hinted", 0) + len(hinted)
-            # 虎航官網日曆線索（tigerair_calendar）：官網去回加總最便宜的日子排最最前面。虎航在
-            # 這些航線只飛直飛，比含轉機的 Picker 線索準；同樣只決定先查哪天、價格不寫入。
-            n = tigerair_calendar.put_first(
-                q, self.tiger_hints.get((o, d), ())[:tigerair_calendar.PER_ROUTE])
+            # 官網線索（official_fares，虎航＋捷星）：去回加總最便宜的日子排最最前面。只算直飛，
+            # 比含轉機的 Picker 線索準；同樣只決定先查哪天、價格不寫入。
+            n = official_fares.put_first(
+                q, self.official_hints.get((o, d), ())[:official_fares.PER_ROUTE])
             if n:
-                self.stats["tiger_hinted"] = self.stats.get("tiger_hinted", 0) + n
+                self.stats["official_hinted"] = self.stats.get("official_hinted", 0) + n
             need = ROUTE_MIN_TRIPS - len(q)
             if need > 0:
                 known = known or self.weekday_outcomes(o, d)

@@ -4,7 +4,7 @@
 1. **收集**：每個（方向, 日期）只在價格跟上次記的不同時寫一筆進 tigerair_fares。先收 1–2 週、
    不發任何通知，看虎航特賣多常出現、跌多少、撐多久，再決定特賣提醒怎麼定。只記未來
    STORE_DAYS_AHEAD 天內出發的日子，變化紀錄只留 HISTORY_DAYS 天（之前的只留每格最新一筆）。
-2. **巡檢線索**：「去程＋2–10 晚後的回程」加總最便宜的組合，交給 Bright Data／ChocoData 的巡檢
+2. **巡檢線索**：跟捷星的合起來（official_fares），「去程＋2–10 晚後的回程」最便宜的組合交給巡檢
    先查。跟 Picker 線索（calendar_hints）一樣只決定先查哪幾天；查到直飛實價才寫入、才可能
    發警報。線索只用這一輪抓到的資料：抓不到就沒有線索，巡檢照舊。
 
@@ -27,8 +27,6 @@ from datetime import date, datetime, timedelta
 
 import requests
 
-from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS
-
 log = logging.getLogger(__name__)
 
 API_URL = "https://api-book.tigerairtw.com/api/cms/station-daily-prices/{station}/TWD"
@@ -39,11 +37,6 @@ HEADERS = {"Accept": "application/json", "Referer": "https://www.tigerairtw.com/
 CONNECT_TIMEOUT_S = 10
 READ_TIMEOUT_S = 30          # 實測約 1 秒；虎航卡住時不拖長整輪
 PAUSE_S = 1.0                # 兩個機場之間停一下
-#: 官網去回加總＋這個數仍超過巡檢線索上限的組合不挑。探測時各線「Google 實價－官網加總」
-#: 的中位數最低是 1,113（KHH-NRT），取整當稅費下限：加上去還貴，直飛實價只會更貴。
-FEE_FLOOR = 1000
-PER_ROUTE = 4                # 每條線每輪最多排幾個線索（ChocoData 取兩倍，同 Picker）
-MIN_LEAD_DAYS = 2            # 太近的出發日不查（同 brightdata_flights.MIN_LEAD_DAYS）
 KEEP_PAST_DAYS = 30          # 出發日過了這麼多天的紀錄刪掉
 #: 只記未來這麼多天內出發的日子。2026-11-21 上線後每小時有 240–270 筆變化（約三成是在兩個價格
 #: 間來回跳），prices.db 每天多長約 0.7 MB；封存（ADR 0002）管不到這張表。120 天內約佔四成，
@@ -136,60 +129,3 @@ def collect(store, now: datetime, routes, *, fetcher=None, pause=None) -> tuple[
             keep_from=(today - timedelta(days=KEEP_PAST_DAYS)).isoformat(), keep_to=keep_to,
             history_since=(now - timedelta(days=HISTORY_DAYS)).isoformat(timespec="seconds"))
     return {k: v[0] for k, v in legs.items()}, stats
-
-
-def pairs(legs: dict, origin: str, dest: str, *, earliest: str, cap: float | None = None,
-          limit: int = PER_ROUTE) -> list[tuple[str, str]]:
-    """這條線要優先查的 (去程日, 回程日)：官網去回加總由低到高，每個去程日只取一個。
-
-    回程住 MIN_STAY_NIGHTS～MAX_STAY_NIGHTS 晚；同一個去程日取加總最低的回程（同價取晚數
-    接近 5 晚的）。cap：直飛來回實價的上限（門檻 × CAP_RATIO）；加總＋FEE_FLOOR 超過就不挑。
-    """
-    out_legs = {dep: p for (o, d, dep), p in legs.items() if (o, d) == (origin, dest)}
-    back = {dep: p for (o, d, dep), p in legs.items() if (o, d) == (dest, origin)}
-    best = []
-    for dep, p_out in out_legs.items():
-        if dep < earliest:
-            continue
-        d0 = date.fromisoformat(dep)
-        choice = None
-        for n in range(MIN_STAY_NIGHTS, MAX_STAY_NIGHTS + 1):
-            ret = (d0 + timedelta(days=n)).isoformat()
-            if ret in back:
-                key = (p_out + back[ret], abs(n - 5))
-                if choice is None or key < choice[0]:
-                    choice = (key, ret)
-        if choice is None:
-            continue
-        total = choice[0][0]
-        if cap is not None and total + FEE_FLOOR > cap:
-            continue
-        best.append((total, dep, choice[1]))
-    best.sort()
-    return [(dep, ret) for _, dep, ret in best[:limit]]
-
-
-def put_first(queue: list, trips) -> int:
-    """把線索行程 (去程日, 回程日) 排到巡檢佇列最前面（就地修改）；回傳排了幾個。
-
-    已經在佇列裡的行程搬到前面、保留原本的航空公司欄位（快取候選有）；不重複。
-    """
-    trips = list(dict.fromkeys(trips))
-    if not trips:
-        return 0
-    have = {(dep, ret): carriers for dep, ret, carriers in queue}
-    picked = set(trips)
-    queue[:] = ([(dep, ret, have.get((dep, ret))) for dep, ret in trips]
-                + [t for t in queue if (t[0], t[1]) not in picked])
-    return len(trips)
-
-
-def hints(legs: dict, routes, now: datetime, caps: dict, *, limit: int) -> dict:
-    """每條線的線索 {(o, d): [(去程日, 回程日), ...]}；沒有線索的線不列。"""
-    earliest = (now.date() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
-    out = {}
-    for o, d in routes:
-        got = pairs(legs, o, d, earliest=earliest, cap=caps.get((o, d)), limit=limit)
-        if got:
-            out[(o, d)] = got
-    return out

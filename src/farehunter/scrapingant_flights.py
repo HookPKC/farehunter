@@ -6,7 +6,7 @@
 **做什麼**：通用擷取 `/v2/general`（`browser=true`、機房 proxy、出口固定 PROXY_COUNTRY）抓 Bright Data 同一個 Google Flights
 搜尋頁，2026-11-22 實測 3/3 跟同一小時的 Bright Data／ChocoData 完全一致。網址、解析、要寫哪幾筆
 都沿用 Bright Data 的，巡檢流程沿用 chocodata_flights.ColdSweeper（同樣只查冷門線、24 小時內誰查過
-就不查、虎航與 Picker 線索優先），只把 provider 換成 'scrapingant'——source 仍是 'google'，價格語意
+就不查、官網與 Picker 線索優先），只把 provider 換成 'scrapingant'——source 仍是 'google'，價格語意
 完全相同。
 
 **額度**：每頁 10 點（實測）。每輪先查 `/v2/usage` 的剩餘點數（不扣點），留 RESERVE_CREDITS 緩衝後，

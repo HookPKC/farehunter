@@ -25,6 +25,8 @@ from . import zenrows_flights as zenrows
 from . import gflights2_flights as gflights2
 from . import calendar_hints
 from . import seasonal
+from . import jetstar_calendar
+from . import official_fares
 from . import tigerair_calendar
 from . import daily_digest
 from . import trip_watch
@@ -668,23 +670,32 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
             except Exception:
                 log.exception("Picker 線索更新意外失敗，本輪略過")
 
-        # 虎航官網日曆（ADR 0005，tigerair_calendar）：每輪 2 個請求、不用金鑰。單程未稅價只記有
-        # 變化的（收集中，不通知），並把「去回加總最便宜」的日子交給下面兩個巡檢先查。官網價不寫進
-        # 價格資料；抓不到就沒有虎航線索，巡檢照舊。Aviasales 全滅的輪次不 commit，所以不抓。
-        tiger_hints: dict = {}
-        legs: dict = {}
+        # 官網票價（ADR 0005）：虎航每輪 2 個請求、捷星 8 個，都不用金鑰。兩家的單程價換成估計的含稅價
+        # 合起來（official_fares），把「去回加總最便宜」的日子交給下面的巡檢先查。官網價不寫進價格資料
+        # （虎航的另記在 tigerair_fares，收集中、不通知）；一家抓不到就只用另一家，都抓不到巡檢照舊。
+        # Aviasales 全滅的輪次不 commit，所以不抓。
+        tiger_legs, jet_legs, legs, official_hints = {}, {}, {}, {}
         if not all_searches_failed(summary):
             try:
-                legs, summary["tigerair"] = tigerair_calendar.collect(store, now, route_pairs)
-                tiger_hints = tigerair_calendar.hints(
-                    legs, route_pairs, now, hint_caps, limit=2 * tigerair_calendar.PER_ROUTE)
-                summary["tigerair"]["hint_routes"] = len(tiger_hints)
+                tiger_legs, summary["tigerair"] = tigerair_calendar.collect(store, now, route_pairs)
                 log.info("虎航官網日曆本輪：%s", summary["tigerair"])
             except Exception:
                 log.exception("虎航官網日曆意外失敗，本輪略過")
+            try:
+                jet_legs, summary["jetstar"] = jetstar_calendar.collect(route_pairs, now)
+                log.info("捷星官網本輪：%s", summary["jetstar"])
+            except Exception:
+                log.exception("捷星官網意外失敗，本輪略過")
+            try:
+                legs = official_fares.estimate(tiger_legs, jet_legs)
+                official_hints = official_fares.hints(
+                    legs, route_pairs, now, hint_caps, limit=2 * official_fares.PER_ROUTE)
+                log.info("官網線索：%s", {f"{o}-{d}": len(v) for (o, d), v in official_hints.items()})
+            except Exception:
+                log.exception("官網線索意外失敗，本輪略過")
         if verifier is not None:
             verifier.hint_caps = hint_caps
-            verifier.tiger_hints = tiger_hints
+            verifier.official_hints = official_hints
 
         if verifier is not None and all_searches_failed(summary):
             # Aviasales 全部失敗的輪次會 exit 1、不 commit prices.db，這輪的帳本會消失；
@@ -712,7 +723,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
         if chocodata.configured() and not all_searches_failed(summary):
             sweeper = chocodata.ColdSweeper(store, now)
             sweeper.hint_caps = hint_caps
-            sweeper.tiger_hints = tiger_hints
+            sweeper.official_hints = official_hints
             try:
                 sweeper.sweep(sweep_candidates)
             except Exception:
@@ -726,7 +737,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
             try:
                 ant = scrapingant.Sweeper(store, now)
                 ant.hint_caps = hint_caps
-                ant.tiger_hints = tiger_hints
+                ant.official_hints = official_hints
                 ant.sweep(sweep_candidates)
                 summary["scrapingant"] = ant.stats
                 log.info("ScrapingAnt 本輪：%s", ant.stats)
