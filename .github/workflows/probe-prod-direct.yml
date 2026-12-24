@@ -1,0 +1,25 @@
+name: Probe prod direct（一次性）
+# 一次性：用正式程式查幾趟驗證「去回都直飛」。只在工作分支執行，寫暫存資料庫，做完就刪。
+on:
+  push:
+    branches: ["claude/funny-thompson-pu3xyg"]
+    paths: [".github/workflows/probe-prod-direct.yml", "scripts/probe_prod_direct.py"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - env:
+          BRIGHTDATA_API_KEY: ${{ secrets.BRIGHTDATA_API_KEY }}
+          BRIGHTDATA_ZONE: ${{ secrets.BRIGHTDATA_ZONE }}
+          ZENROWS_API_KEY: ${{ secrets.ZENROWS_API_KEY }}
+          SCRAPEDO_KEY: ${{ secrets.SCRAPEDO_KEY }}
+          RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
+        run: python scripts/probe_prod_direct.py

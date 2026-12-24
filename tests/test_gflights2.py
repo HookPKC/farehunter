@@ -24,8 +24,9 @@ KEY = "rapid-key-123"
 
 
 def _it(price, *legs):
-    """legs：(航空公司名稱, 班號)。回應裡 stops 一律是 0（實測：連轉機也是 0）。"""
-    return {"price": price, "stops": 0,
+    """legs：(航空公司名稱, 班號)。回應裡 stops 一律是 0（實測：連轉機也是 0）。
+    next_token 用「token-班號」，查回程清單時看得出選的是哪個去程。"""
+    return {"price": price, "stops": 0, "next_token": f"token-{legs[0][1]}",
             "flights": [{"airline": a, "flight_number": n} for a, n in legs]}
 
 
@@ -41,6 +42,20 @@ REAL = _body(top=[_it(11114, ("Jetstar", "GK 18")), _it(13087, ("Thai AirAsia", 
              other=[_it(9000, ("Hong Kong Express", "UO 131"), ("Hong Kong Express", "UO 650")),
                     _it("unavailable", ("Vietnam Airlines", "VN 587"), ("Vietnam Airlines", "VN 310")),
                     _it(13100, ("United", "UA 838"))])
+
+
+def _returns(**totals):
+    """回程清單的替身：去程班號（空格換成 _）→ 直飛回程的來回總價；沒列的去程只有轉機回程。記下查了哪些。"""
+    asked = []
+
+    def f(token, session=None):
+        asked.append(token)
+        total = totals.get(token.removeprefix("token-").replace(" ", "_"))
+        rows = [_it(5000, ("Peach", "MM 1"), ("Peach", "MM 2"))]           # 轉機回程比較便宜，不能用
+        if total:
+            rows += [_it(total + 700, ("Jetstar", "GK 19")), _it(total, ("Jetstar", "GK 17"))]
+        return _body(other=rows)
+    return f, asked
 
 
 def test_parse_ignores_the_stops_field_and_unavailable_prices():
@@ -104,14 +119,25 @@ def test_fetch_errors_never_carry_the_key(monkeypatch):
             "status": False, "message": [{"departure_id": "Departure ID is required."}]})))
 
 
+def test_fetch_returns_sends_only_the_token_of_the_chosen_flight(monkeypatch):
+    monkeypatch.setenv("RAPIDAPI_KEY", KEY)
+    s = _Session(_Resp(200, REAL))
+    assert g2.fetch_returns("token-GK 18", session=s) is REAL
+    (url, kw), = s.calls
+    assert url == g2.RETURNS_URL and kw["headers"]["X-RapidAPI-Key"] == KEY
+    assert kw["params"]["next_token"] == "token-GK 18" and kw["params"]["currency"] == "TWD"
+
+
 def test_allowance_is_capped_per_run_per_day_and_per_30_days(tmp_path):
+    """上限算的是請求次數，left 算的是還能驗證幾則：一則最多 2 次請求（搜尋＋回程清單）。"""
     st = Store(str(tmp_path / "prices.db"))
     assert g2.Verifier(st, NOW).left == g2.PER_RUN_MAX
-    for _ in range(g2.DAILY_MAX - 1):
+    for _ in range(g2.DAILY_MAX - 3):
         st.record_api_usage(g2.PROVIDER, NOW.date().isoformat(), ok=True)
-    assert g2.Verifier(st, NOW).left == 1
-    st.record_api_usage(g2.PROVIDER, NOW.date().isoformat(), ok=True)
-    assert g2.Verifier(st, NOW).left == 0
+    assert g2.Verifier(st, NOW).left == 1                               # 剩 3 次請求：只夠 1 則
+    for _ in range(2):
+        st.record_api_usage(g2.PROVIDER, NOW.date().isoformat(), ok=True)
+    assert g2.Verifier(st, NOW).left == 0                               # 剩 1 次：不夠查完一則
     assert g2.Verifier(st, NOW + timedelta(days=1)).left == g2.PER_RUN_MAX
     for _ in range(g2.WINDOW_MAX):
         st.record_api_usage(g2.PROVIDER, (NOW.date() - timedelta(days=10)).isoformat(), ok=True)
@@ -131,20 +157,62 @@ def test_an_empty_result_is_not_retried(tmp_path):
     assert len(calls) == 1 and v.stats["alert_retries"] == 0 and v.stats["errors"] == 1
 
 
-def test_check_records_google_rows_under_its_own_provider(tmp_path):
+def test_check_records_the_price_with_a_nonstop_return(tmp_path, monkeypatch):
+    """搜尋結果的價格（泰亞航 13,087）可能配轉機回程：再查一次回程清單，寫入直飛回程的 13,900。
+    其他去程沒查過回程，不知道去回都直飛要多少錢，不寫入。"""
+    f, asked = _returns(FD_234=13900)
+    monkeypatch.setattr(g2, "fetch_returns", f)
     st = Store(str(tmp_path / "prices.db"))
     v = g2.Verifier(st, NOW, fetcher=lambda *a: REAL)
     auth = v.check("KHH", "NRT", DEP, RET, "FD")
-    assert (auth.price, auth.carriers, auth.provider, auth.source) == (13087.0, "FD", "gflights2", "google")
-    rows = st.conn.execute("SELECT price, carriers, fare_class, provider FROM observations "
-                           "ORDER BY fare_class, price").fetchall()
-    assert [tuple(r) for r in rows] == [(11114.0, "GK", "any", "gflights2"),
-                                        (13087.0, "FD", "any", "gflights2"),
-                                        (13100.0, "UA", "full", "gflights2")]   # 聯合航空也是傳統航空
-    assert st.api_usage_since("gflights2", "2026-11-01") == 1
+    assert (auth.price, auth.carriers, auth.provider, auth.source) == (13900.0, "FD", "gflights2", "google")
+    rows = st.conn.execute("SELECT price, carriers, fare_class, provider FROM observations").fetchall()
+    assert [tuple(r) for r in rows] == [(13900.0, "FD", "any", "gflights2")]
+    assert asked == ["token-FD 234"] and v.stats["requests"] == 2 and v.left == g2.PER_RUN_MAX - 1
+    assert st.api_usage_since("gflights2", "2026-11-01") == 2           # 兩次請求都記帳
     assert st.api_usage_since("brightdata", "2026-11-01") == 0
     assert v.checked_recently("KHH", "NRT", DEP, RET, "FD")
     assert not bd.Verifier(st, NOW, allowance=0).checked_recently("KHH", "NRT", DEP, RET, "FD")
+
+
+def test_the_cheapest_flight_of_the_wanted_airline_is_the_one_looked_up(tmp_path, monkeypatch):
+    body = _body(top=[_it(9900, ("Jetstar", "GK 14")), _it(8800, ("Jetstar", "GK 18")),
+                      _it(7000, ("Peach", "MM 28")), _it(6000, ("Jetstar", "GK 2"), ("Jetstar", "GK 4"))])
+    f, asked = _returns(GK_18=9100, GK_14=10100, MM_28=7000)
+    monkeypatch.setattr(g2, "fetch_returns", f)
+    v = g2.Verifier(Store(str(tmp_path / "prices.db")), NOW, fetcher=lambda *a: body)
+    assert v.check("KHH", "NRT", DEP, RET, "GK").price == 9100.0 and asked == ["token-GK 18"]
+
+
+def test_only_connecting_returns_means_no_nonstop_price(tmp_path, monkeypatch):
+    f, asked = _returns()                                       # 回程清單裡只有轉機
+    monkeypatch.setattr(g2, "fetch_returns", f)
+    st = Store(str(tmp_path / "prices.db"))
+    v = g2.Verifier(st, NOW, fetcher=lambda *a: REAL)
+    assert v.check("KHH", "NRT", DEP, RET, "GK") is None and asked == ["token-GK 18"]
+    assert (v.stats["ok"], v.stats["no_direct"], v.stats["errors"]) == (1, 1, 0)
+    assert st.conn.execute("SELECT COUNT(*) FROM observations").fetchone()[0] == 0
+    assert v.checked_recently("KHH", "NRT", DEP, RET, "GK")
+
+
+def test_an_absent_airline_costs_one_request(tmp_path, monkeypatch):
+    f, asked = _returns(GK_18=9100)
+    monkeypatch.setattr(g2, "fetch_returns", f)
+    st = Store(str(tmp_path / "prices.db"))
+    v = g2.Verifier(st, NOW, fetcher=lambda *a: REAL)
+    assert v.check("KHH", "NRT", DEP, RET, "IT") is None and asked == []
+    assert st.api_usage_since("gflights2", "2026-11-01") == 1 and v.stats["no_direct"] == 1
+
+
+def test_a_failed_return_lookup_is_counted_and_leaves_no_price(tmp_path, monkeypatch):
+    def boom(token, session=None):
+        raise g2.GFlights2Error("HTTP 429: quota")
+    monkeypatch.setattr(g2, "fetch_returns", boom)
+    st = Store(str(tmp_path / "prices.db"))
+    v = g2.Verifier(st, NOW, fetcher=lambda *a: REAL)
+    assert v.check("KHH", "NRT", DEP, RET, "GK") is None
+    assert v.stats["errors"] == 1 and st.api_usage_since("gflights2", "2026-11-01") == 2
+    assert st.conn.execute("SELECT COUNT(*) FROM observations").fetchone()[0] == 0
 
 
 # ---- runner：Bright Data 驗證不到時才問第二來源 ------------------------------------
@@ -155,7 +223,7 @@ def _label(price, airline):
 
 
 def _run(tmp_path, monkeypatch, *, bd_fetch=None, g2_fetch=None, offers=None, now=NOW,
-         picker=None):
+         picker=None, returns=None):
     cfg = tmp_path / "config.yaml"
     cfg.write_text(
         "defaults:\n  currency: twd\n  months_ahead: 1\n  pause_seconds: 0\n"
@@ -179,6 +247,7 @@ def _run(tmp_path, monkeypatch, *, bd_fetch=None, g2_fetch=None, offers=None, no
             monkeypatch.setattr(mod, "fetch", f)
     monkeypatch.setattr(bd.Verifier, "sweep", lambda self, c, r: None)
     monkeypatch.setattr(g2, "fetch_picker", picker or (lambda *a, **k: []))   # 測試絕不連外
+    monkeypatch.setattr(g2, "fetch_returns", _returns(**(returns or {}))[0])
     monkeypatch.setenv("FAREHUNTER_FORCE", "1")
     summary = runner_mod.run(str(cfg), str(tmp_path / "prices.db"), now=now)
     return summary, sent
@@ -210,17 +279,18 @@ def test_it_is_not_asked_when_bright_data_already_verified(tmp_path, monkeypatch
 
 def test_it_verifies_what_bright_data_could_not(tmp_path, monkeypatch):
     """Bright Data 的頁面上沒有捷星 → 原本會以未驗證發出；第二來源查到捷星 7,700 → 已驗證。"""
-    g, calls = _counting(_body(top=[_it(7700, ("Jetstar", "GK 18"))]))
-    summary, sent = _run(tmp_path, monkeypatch, g2_fetch=g,
+    g, calls = _counting(_body(top=[_it(7600, ("Jetstar", "GK 18"))]))
+    summary, sent = _run(tmp_path, monkeypatch, g2_fetch=g, returns={"GK_18": 7700},
                          bd_fetch=lambda *a: "<html>" + _label("9,500", "Tigerair Taiwan") + "</html>")
     assert len(calls) == 1 and sent == [(7700.0, "verified")]
     assert summary["gflights2"]["alerts_checked"] == 1
 
 
-def test_it_stops_an_alert_whose_real_price_is_not_cheap(tmp_path, monkeypatch):
-    g, calls = _counting(REAL)                    # 捷星實價 11,114：不便宜
+def test_it_stops_an_alert_that_is_only_cheap_with_a_connecting_return(tmp_path, monkeypatch):
+    """搜尋結果顯示捷星 7,700（低於門檻），但直飛回程要 11,114：不便宜，不發。"""
+    g, calls = _counting(_body(top=[_it(7700, ("Jetstar", "GK 18"))]))
     b, _ = _counting(bd.BrightDataTimeout("transport: ReadTimeout"))
-    summary, sent = _run(tmp_path, monkeypatch, g2_fetch=g, bd_fetch=b)
+    summary, sent = _run(tmp_path, monkeypatch, g2_fetch=g, bd_fetch=b, returns={"GK_18": 11114})
     assert len(calls) == 1 and sent == []
     con = sqlite3.connect(tmp_path / "prices.db")
     assert con.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] == 0

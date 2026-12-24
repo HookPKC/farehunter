@@ -11,13 +11,18 @@ SerpAPI（約 6 次／天）與 Scrape.do（約 3 次／天）在補。Bright Da
 source='google'、provider='brightdata' 的觀測——之後的價格狀態、看板、冷卻全部沿用
 既有機制，不另開語意。
 
+**直飛＝去程和回程都直飛**（2026-12-25 起，見 search_url）：頁面只列去程，價格是「來回最低」，
+不限定的話，直飛去程的那個價格可能配的是轉機回程。
+
 **額度**：配速讓整個月平均用到 USE_FRACTION（見 run_allowance）；帳本記在 prices.db
 的 api_usage 表。沒有 BRIGHTDATA_API_KEY 時整支不做任何事。
 """
 from __future__ import annotations
 
+import base64
 import calendar
 import html as html_lib
+import json
 import logging
 import math
 import os
@@ -25,8 +30,7 @@ import re
 import time
 from dataclasses import dataclass, replace
 from typing import NamedTuple
-from datetime import datetime, timedelta, timezone
-from urllib.parse import quote
+from datetime import date, datetime, timedelta, timezone
 
 import requests
 
@@ -100,8 +104,9 @@ class BrightDataTimeout(BrightDataError):
 
 
 class PageNotParsed(BrightDataError):
-    """頁面拿到了，卻一筆航班都解析不到：Google 的驗證頁（2026-12-11 起約三分之一，標題
-    「Verifying...」）、同意頁，或改版。分開算，警報驗證才知道值不值得同一輪再查一次。"""
+    """頁面拿到了，卻看不出有沒有航班：Google 的驗證頁（2026-12-11 起約三分之一，標題
+    「Verifying...」）、同意頁，或改版（Google 明說沒有班次的不算，見 no_flights）。分開算，
+    警報驗證才知道值不值得同一輪再查一次。"""
 
 
 @dataclass(frozen=True)
@@ -134,14 +139,35 @@ def configured() -> bool:
     return bool(os.environ.get("BRIGHTDATA_API_KEY"))
 
 
-def search_url(origin: str, dest: str, depart: str, ret: str) -> str:
-    """送給 Bright Data 抓的 Google Flights 搜尋頁（2026-10-31 實測的寫法）。
+def _tfs(origin: str, dest: str, depart: str, ret: str) -> str:
+    """Google Flights 網址的 tfs 參數：來回、1 位成人、經濟艙，去程和回程都只要直飛。
 
-    跟通知、看板裡的 Google Flights 深連結是兩回事：那個 q= 參數凍結不動
-    （HANDOFF §2），這裡只是抓取用。
+    內容是 protobuf，Google 沒有公開格式；這裡產生的跟 PyPI flights 0.11.1 逐字相同（有測試鎖住）。
     """
-    q = f"Flights to {dest} from {origin} on {depart} through {ret}"
-    return f"https://www.google.com/travel/flights?q={quote(q)}&curr=TWD&hl=en&gl=tw"
+    def leg(a: str, b: str, day: str) -> bytes:
+        body = (b"\x12\x0a" + day.encode()                      # 欄位 2：日期 YYYY-MM-DD
+                + b"\x28\x00"                                    # 欄位 5：最多轉機 0 次
+                + b"\x6a\x07\x08\x01\x12\x03" + a.encode()       # 欄位 13：出發機場
+                + b"\x72\x07\x08\x01\x12\x03" + b.encode())      # 欄位 14：抵達機場
+        return b"\x1a" + bytes([len(body)]) + body               # 欄位 3：一段航程
+
+    raw = (b"\x08\x1c\x10\x02" + leg(origin, dest, depart) + leg(dest, origin, ret)
+           + b"\x40\x01\x48\x01\x70\x01\x98\x01\x01")            # 1 位成人、經濟艙、來回
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def search_url(origin: str, dest: str, depart: str, ret: str) -> str:
+    """要抓的 Google Flights 搜尋頁，限定**去程和回程都直飛**。抓頁面的各家（Bright Data、ChocoData、
+    ScrapingAnt、ZenRows）都用這個網址。
+
+    2026-12-25 前用 q=「Flights to … from … on … through …」，不限轉機：頁面只列去程，價格是「來回最低」，
+    去程標直飛的那個價格可能配的是轉機回程。實測 KHH-KIX 02/01–02/04：q= 顯示直飛 12,102，去回都
+    直飛其實是 14,485。改用 tfs 限定直飛後，跟 SerpAPI（stops=1）同一趟 8/8 對得上。
+
+    跟通知、看板裡的 Google Flights 深連結是兩回事：那個 q= 參數凍結不動（HANDOFF §2）。
+    """
+    return ("https://www.google.com/travel/flights?tfs=" + _tfs(origin, dest, depart, ret)
+            + "&curr=TWD&hl=en&gl=tw")
 
 
 def fetch(origin: str, dest: str, depart: str, ret: str,
@@ -179,6 +205,45 @@ def parse(page: str) -> list[Itinerary]:
                              nonstop="Nonstop flight" in rest,
                              airlines=tuple(n for n in names if n)))
     return out
+
+
+#: 頁面內嵌的搜尋結果（Google 自己的資料區塊）；第 2、3 格是航班列，第 6 格是「改查這幾天」的建議
+_RESULTS = re.compile(r"AF_initDataCallback\(\{key:\s*'ds:1'.*?data:(.*?),\s*sideChannel", re.S)
+_TOKEN = re.compile(r'"([A-Za-z0-9+/_-]{24,}=*)"')
+
+
+def no_flights(page) -> bool:
+    """Google 查過，明說這兩天沒有去回都直飛的班次。
+
+    這種頁面跟驗證頁一樣一個航班都解析不到，但它是答案、不是失敗。認的是 Google 自己的標記：沒有航班列，
+    而且建議改查的日子帶的代碼解開寫著 noresults（2026-12-24 實測）。沒有標記的一律當頁面失敗——
+    寧可再查一次，也不要把失敗記成那天沒飛。
+    """
+    m = _RESULTS.search(page) if isinstance(page, str) else None
+    if not m:
+        return False
+    try:
+        data = json.loads(m.group(1))
+        if data[2] or data[3] or not data[6]:
+            return False
+        tokens = _TOKEN.findall(json.dumps(data[6]))
+    except (ValueError, TypeError, IndexError, KeyError):
+        return False
+    return any(b"noresults" in _b64(t) for t in tokens)
+
+
+def _b64(text: str) -> bytes:
+    try:
+        text = text.rstrip("=").replace("-", "+").replace("_", "/")
+        return base64.b64decode(text + "=" * (-len(text) % 4))
+    except ValueError:
+        return b""
+
+
+def read_page(page) -> list[Itinerary] | None:
+    """頁面上的航班。空清單＝Google 明說沒有去回都直飛的班次（no_flights）；None＝頁面失敗
+    （驗證頁、首頁、同意頁、改版），看不出那天有沒有飛。"""
+    return parse(page) or ([] if no_flights(page) else None)
 
 
 #: 解析不到航班時，頁面裡有沒有這些字（判斷是 Google 同意頁、驗證頁還是改版）
@@ -272,7 +337,7 @@ def run_allowance(used_this_month: int, now: datetime, *,
 class Verifier:
     """一輪 monitor 的 Bright Data 用量：警報驗證優先，剩下的給巡檢。
 
-    provider／label／parse／_default_fetch／_allowance 可由子類別換掉：google-flights2
+    provider／label／_read／_default_fetch／_allowance 可由子類別換掉：google-flights2
     （gflights2_flights.Verifier）用同一套「查一次、寫入、記帳、24 小時內不重查」流程當
     第二驗證來源，只是來源、解析與額度不同。
     """
@@ -282,7 +347,6 @@ class Verifier:
     #: 虎航官網日曆線索（(origin, dest) → [(去程日, 回程日)]），runner 設定；只取前 PER_ROUTE 個
     tiger_hints: dict = {}
     label = "Bright Data"
-    parse = staticmethod(parse)
     #: 警報驗證拿到解析不到航班的頁面時，同一輪再查幾次（見 verify_alert）。google-flights2 是
     #: JSON API，空結果就是沒有，子類別設 0。
     unparsed_retries = 1
@@ -294,7 +358,7 @@ class Verifier:
         self.fetch = fetcher or self._default_fetch()
         self.clock = clock
         self.last_unparsed = False    # 最近一次 check() 是不是「拿到頁面卻解析不到」
-        # no_direct：頁面正常但沒有可寫入的直飛價（那天沒直飛、或航空公司名稱對不上）
+        # no_direct：頁面正常但沒有可寫入的直飛價（沒有去回都直飛的班次、或航空公司名稱對不上）
         # timeouts：等不到回應的次數（含在 errors 裡）；ok_over_60s：成功、但花了超過 60 秒
         # （舊的等待上限可能會丟掉的那種）；slowest_s：拿到頁面的請求裡最慢的一次。
         # 逾時、慢的成功與總耗時也逐日累計在 prices.db 的 api_usage（timeouts、slow_ok、seconds）
@@ -310,6 +374,10 @@ class Verifier:
 
     def _default_fetch(self):
         return fetch
+
+    def _read(self, page, want_carriers: str | None) -> list | None:
+        """頁面上的航班；None＝頁面失敗（見 read_page）。"""
+        return read_page(page)
 
     def _can_send(self) -> bool:
         """還有額度，而且這輪花在請求上的時間還沒到 RUN_BUDGET_S。"""
@@ -335,13 +403,13 @@ class Verifier:
             page = self.fetch(origin, dest, depart, ret)
             took = self.clock() - started
             self.stats["slowest_s"] = max(self.stats["slowest_s"], round(took))
-            itineraries = self.parse(page)
+            itineraries = self._read(page, want_carriers)
             # 拿到頁面就記「查過」：就算沒有可寫入的直飛價，24 小時內巡檢也不再查這趟
             self.store.record_api_check(self.provider, origin, dest, depart, ret, stamp,
-                                        parsed=bool(itineraries),
+                                        parsed=itineraries is not None,
                                         want=carrier_signature(want_carriers))
-            if not itineraries:
-                # 頁面拿到了卻一筆都解析不到：Google 的驗證頁、同意頁或改版，要看得見；
+            if itineraries is None:
+                # 頁面拿到了卻看不出有沒有航班：Google 的驗證頁、同意頁或改版，要看得見；
                 # log 附上頁面標題與大小，分得出是哪一種（2026-12-13 起）
                 raise PageNotParsed(f"page fetched but no itineraries parsed（{page_hint(page)}）")
             ok = True
@@ -349,7 +417,7 @@ class Verifier:
             self.stats["ok_over_60s"] += slow
             offers, matched = select(origin, dest, depart, ret, itineraries, want_carriers)
             if not offers:
-                _log_no_direct(origin, dest, depart, ret, itineraries)
+                _log_no_direct(self.label, origin, dest, depart, ret, itineraries)
             if self.provider != PROVIDER:
                 offers = [replace(o, provider=self.provider) for o in offers]
                 matched = next((o for o in offers if matched is not None
@@ -446,18 +514,9 @@ class Verifier:
         夏季是週一、週六，2026-10 冬季班表改成週一、週三），所以只看最近的 Google 實價，
         不看幾個月前的快取。
         """
-        hits = self.store.google_nonstop_by_date(origin, dest, self._ago(days=HIT_MEMORY_DAYS))
-        misses = self.store.api_misses_by_date(self.provider, origin, dest,
-                                               self._ago(days=MISS_MEMORY_DAYS))
-        latest: dict[int, tuple[float, bool]] = {}      # 星期幾 → (最近時間, 有沒有直飛)
-        for rows, hit in ((hits, True), (misses, False)):
-            for dep, jd in rows:
-                wd = datetime.fromisoformat(dep).weekday()
-                if wd not in latest or jd > latest[wd][0]:
-                    latest[wd] = (jd, hit)
-        return WeekdayOutcomes(
-            prefer=frozenset(wd for wd, (_, hit) in latest.items() if hit),
-            avoid=frozenset(wd for wd, (_, hit) in latest.items() if not hit))
+        return weekday_results(
+            self.store.google_nonstop_trips(origin, dest, self._ago(days=HIT_MEMORY_DAYS)),
+            self.store.api_miss_trips(self.provider, origin, dest, self._ago(days=MISS_MEMORY_DAYS)))
 
     def sweep(self, candidates: list[Offer], routes: list[tuple[str, str]]) -> None:
         """把剩下的額度花在「各航線最便宜、24 小時內沒查過」的行程上。
@@ -536,6 +595,25 @@ class Verifier:
                     break
 
 
+def weekday_results(hits, misses) -> WeekdayOutcomes:
+    """查到直飛的（hits）和查了沒有的（misses）行程 → 去程各星期幾的最近結果。每筆是 (去程日, 回程日, 時間)。
+
+    只看住 STAY_NIGHTS 晚的，跟固定日期、Picker 線索一樣：直飛要去回都有，同一天出發、回程不同天，
+    結果就不同（KHH-NGO 只飛週一、三、六：週六出發住 4 晚有，住 5 晚的回程是週四，沒有）。
+    """
+    latest: dict[int, tuple[float, bool]] = {}          # 星期幾 → (最近時間, 有沒有直飛)
+    for trips, hit in ((hits, True), (misses, False)):
+        for dep, ret, at in trips:
+            out = date.fromisoformat(dep)
+            if (date.fromisoformat(ret) - out).days != STAY_NIGHTS:
+                continue
+            wd = out.weekday()
+            if wd not in latest or at > latest[wd][0]:
+                latest[wd] = (at, hit)
+    return WeekdayOutcomes(prefer=frozenset(wd for wd, (_, hit) in latest.items() if hit),
+                           avoid=frozenset(wd for wd, (_, hit) in latest.items() if not hit))
+
+
 def anchor_trips(now: datetime, count: int = 8, *, prefer: frozenset = frozenset(),
                  avoid: frozenset = frozenset()) -> list[tuple[str, str]]:
     """快取沒資料的航線要查哪些日子：2 週後起、最遠約 11 週的出發日，住 STAY_NIGHTS 晚。
@@ -580,11 +658,14 @@ def _spread(days: list, n: int) -> list:
     return [days[round(k * (len(days) - 1) / (n - 1))] for k in range(n)]
 
 
-def _log_no_direct(origin: str, dest: str, depart: str, ret: str,
+def _log_no_direct(label: str, origin: str, dest: str, depart: str, ret: str,
                    itineraries: list[Itinerary]) -> None:
-    """頁面正常卻沒有可寫入的直飛價：記下是那天沒有直飛，還是航空公司名稱對不上。"""
+    """頁面正常卻沒有可寫入的直飛價：記下是沒有去回都直飛的班次，還是航空公司名稱對不上。"""
+    if not itineraries:
+        log.info("%s %s→%s %s/%s：Google 說沒有去回都直飛的班次", label, origin, dest, depart, ret)
+        return
     nonstop = [it for it in itineraries if it.nonstop]
     unknown = sorted({a for it in nonstop for a in it.airlines if airline_code(a) is None})
-    log.info("Bright Data %s→%s %s/%s 沒有可寫入的直飛價：%d 個航班、直飛 %d 個%s",
-             origin, dest, depart, ret, len(itineraries), len(nonstop),
+    log.info("%s %s→%s %s/%s 沒有可寫入的直飛價：%d 個航班、直飛 %d 個%s",
+             label, origin, dest, depart, ret, len(itineraries), len(nonstop),
              f"，對照表沒有的航空公司：{', '.join(unknown)}" if unknown else "")

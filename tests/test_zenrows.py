@@ -212,14 +212,33 @@ def test_among_equally_good_days_tigerairs_cheapest_is_checked_first(st):
     assert dep != _d(60)
 
 
-def test_a_weekday_with_no_direct_flight_nearby_is_skipped(st):
-    legs = _legs(OKA, 60) | {("KHH", "OKA", _d(67)): 1000.0, ("OKA", "KHH", _d(70)): 1000.0}   # 同一個星期幾
-    st.record_api_check("brightdata", *OKA, _d(60), _d(63), _at(days=2), parsed=True)         # 查過、沒有直飛
-    dep = date.fromisoformat(_gaps(st, legs=legs).next_trip()[2])
-    assert dep.weekday() != date.fromisoformat(_d(60)).weekday()
-    _seen(st, OKA, 74, 79)                                          # 附近同一個星期幾查到過直飛：可以再查，
-    dep, ret = _gaps(st, legs=legs).next_trip()[2:]                  # 只是換一個回程（60→63 那趟剛查過）
-    assert dep == _d(60) and ret != _d(63)
+def _wd(n):
+    return date.fromisoformat(_d(n)).weekday()
+
+
+def test_a_weekday_that_may_not_fly_is_skipped_after_one_miss(st):
+    """看不出那天有沒有飛（沒查到過直飛、虎航官網也沒班次）：落空一次就整天跳過，不把每種回程都試一遍。"""
+    g = _gaps(st)
+    st.record_api_check("brightdata", *OKA, _d(60), _d(65), _at(days=2), parsed=True)          # 查過、沒有直飛
+    misses = g._misses(*OKA)
+    assert misses == [(_d(60), _d(65))]
+    assert g._trip_on(*OKA, date.fromisoformat(_d(67)), set(), {}, misses) is None              # 同一個星期幾
+    assert g._trip_on(*OKA, date.fromisoformat(_d(61)), set(), {}, misses) == (_d(61), _d(66))
+    assert g._trip_on(*OKA, date.fromisoformat(_d(81)), set(), {}, misses) == (_d(81), _d(86))  # 隔超過兩週
+
+
+def test_a_day_that_flies_only_skips_the_returns_that_failed(st):
+    """那天確定有飛（虎航官網有班次，或附近查到過直飛）：只跳過落空的那個回程星期幾。"""
+    legs = _legs(OKA, 60, cheap_stay=5)
+    assert _gaps(st, legs=legs).next_trip() == (*OKA, _d(60), _d(65))
+    st.record_api_check("brightdata", *OKA, _d(67), _d(72), _at(days=2), parsed=True)          # 差 7 天，去回星期幾都相同
+    dep, ret = _gaps(st, legs=legs).next_trip()[2:]
+    assert dep == _d(60) and date.fromisoformat(ret).weekday() != _wd(65)
+    # 虎航官網沒班次、但附近同一個星期幾出發查到過直飛：一樣只跳過那個回程
+    g, day = _gaps(st), date.fromisoformat(_d(60))
+    assert g._no_return_on(day, {(_d(53), _d(57))}, [(_d(67), _d(72))], False) == {_wd(72)}
+    # 同樣去回星期幾的查到過了（班表換季、當時賣完）：不跳
+    assert g._no_return_on(day, {(_d(53), _d(58))}, [(_d(67), _d(72))], False) == set()
 
 
 def test_trips_anyone_checked_recently_are_not_repeated(st):

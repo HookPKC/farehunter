@@ -66,6 +66,17 @@ def test_no_direct_needs_two_checks_and_is_reported_once(tmp_path):
     assert "開始追蹤" in sent[-1]                                   # 又查得到：重新當作基準
 
 
+def test_google_saying_no_flights_counts_as_no_direct(tmp_path, no_flights_page):
+    """限定直飛的頁面在賣完時一個航班都沒有：Google 明說沒有班次，算「查不到直飛」，不是查詢失敗。"""
+    st = Store(str(tmp_path / "p.db"))
+    sent = []
+    _run(st, NOW, _page("9,752"), sent)
+    for h in (12, 24):
+        s = _run(st, NOW + timedelta(hours=h), no_flights_page, sent)
+        assert (s["checked"], s["errors"]) == (1, 0)
+    assert len(sent) == 2 and "查不到直飛（上次通知 9,752）" in sent[-1]
+
+
 def test_a_one_off_spike_or_gap_sends_nothing(tmp_path):
     """2026-11-28 熊本實際紀錄：9,752 → 9,752 → 10,252 → 9,752，只該發第一則。"""
     st = Store(str(tmp_path / "p.db"))

@@ -114,8 +114,8 @@ def run(store, cfg: dict, now: datetime, *, fetcher=None, sender=None) -> dict:
         ok = False
         try:
             page = fetcher(*key)
-            itineraries = bd.parse(page)
-            if not itineraries:
+            itineraries = bd.read_page(page)              # 空清單＝Google 明說沒有直飛的班次
+            if itineraries is None:
                 raise bd.PageNotParsed(f"page fetched but no itineraries parsed（{bd.page_hint(page)}）")
             ok = True
             offers, _ = bd.select(*key, itineraries)

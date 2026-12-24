@@ -10,8 +10,11 @@
 **回應的兩個坑**：`stops` 欄位連轉機航班都是 0，不能用——直飛看 `flights` 只有一段；
 `price` 可能是字串 "unavailable"。航空公司代碼取班號前綴（"GK 18" → GK），不靠名稱對照。
 
+**驗證一則要查兩次**（2026-12-25 起，見 Verifier._read）：搜尋結果只列去程，價格是「來回最低」，回程
+可能要轉機，而且沒有直飛篩選可用。所以先搜尋，再對要驗證的那家航空查一次回程清單，取直飛回程的總價。
+
 **額度**：免費方案每月 150 次（回應 header `X-RateLimit-Requests-Limit`），約 30 天重置。只用在
-警報驗證：每輪最多 PER_RUN_MAX、每天 DAILY_MAX、近 30 天 WINDOW_MAX；不巡檢。帳本記在
+警報驗證：每輪最多 PER_RUN_MAX 則、每天 DAILY_MAX 次、近 30 天 WINDOW_MAX 次；不巡檢。帳本記在
 api_usage（provider='gflights2'）。沒有 RAPIDAPI_KEY 時整支不做任何事；任何失敗都只記 log。
 
 金鑰放在 header，不在網址；錯誤訊息仍一律遮罩，連線錯誤只留例外類型。
@@ -20,28 +23,31 @@ from __future__ import annotations
 
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 import requests
 
 from . import brightdata_flights as bd
 from . import calendar_hints
+from .price_state import carrier_signature
 
 log = logging.getLogger(__name__)
 
 HOST = "google-flights2.p.rapidapi.com"
 API_URL = f"https://{HOST}/api/v1/searchFlights"
+RETURNS_URL = f"https://{HOST}/api/v1/getNextFlights"
 PICKER_URL = f"https://{HOST}/api/v1/getCalendarPicker"
 #: Picker 跟警報驗證共用同一份額度（帳本同一個 provider）。Picker 只在近 30 天用量低於這個數、
 #: 今天用量低於 PICKER_DAILY_CEILING 時才抓，其餘留給警報驗證。每輪最多抓 1 段。
-PICKER_WINDOW_CEILING = 65
+PICKER_WINDOW_CEILING = 90   # 留 40 次（20 則）給驗證；2026-12-25 驗證改成一則兩次，從 65 調高
 PICKER_DAILY_CEILING = 3
 PROVIDER = "gflights2"
 WINDOW_DAYS = 30
 WINDOW_MAX = 130             # 每月 150 次，留 20 次給手動探測與誤差
-DAILY_MAX = 6
-PER_RUN_MAX = 2
+DAILY_MAX = 10
+PER_RUN_MAX = 2              # 每輪最多驗證幾則
+REQUESTS_PER_CHECK = 2       # 驗證一則最多幾次請求：搜尋＋回程清單
 CONNECT_TIMEOUT_S = 10
 READ_TIMEOUT_S = 60
 
@@ -61,6 +67,7 @@ class Itinerary:
     nonstop: bool
     airlines: tuple[str, ...]
     codes: tuple[str, ...]
+    token: str = ""                    # 拿這個去程查回程清單用
 
     @property
     def carriers(self) -> str | None:
@@ -79,6 +86,12 @@ def fetch(origin: str, dest: str, depart: str, ret: str,
                           "return_date": ret, "travel_class": "ECONOMY", "adults": "1",
                           "currency": "TWD", "country_code": "TW", "language_code": "en-US"},
                 session)
+
+
+def fetch_returns(token: str, session: requests.Session | None = None) -> dict:
+    """選定一個去程（搜尋結果的 next_token）之後的回程清單；每一筆的價格是來回總價。"""
+    return _get(RETURNS_URL, {"next_token": token, "currency": "TWD", "country_code": "TW",
+                              "language_code": "en-US"}, session)
 
 
 def _get(url: str, params: dict, session=None) -> dict:
@@ -186,6 +199,7 @@ def _code(flight_number) -> str:
 
 
 def parse(body: dict) -> list[Itinerary]:
+    """回應裡的航班（搜尋結果是去程，fetch_returns 的是回程）。nonstop 只代表列出來的這一程直飛。"""
     its = ((body.get("data") or {}).get("itineraries") or {}) if isinstance(body, dict) else {}
     out = []
     for group in ("topFlights", "otherFlights"):
@@ -195,7 +209,8 @@ def parse(body: dict) -> list[Itinerary]:
                 continue                      # "unavailable" 之類
             out.append(Itinerary(price=float(price), nonstop=len(legs) == 1,
                                  airlines=tuple(str(f.get("airline") or "") for f in legs),
-                                 codes=tuple(_code(f.get("flight_number")) for f in legs)))
+                                 codes=tuple(_code(f.get("flight_number")) for f in legs),
+                                 token=str(it.get("next_token") or "")))
     return out
 
 
@@ -203,7 +218,6 @@ class Verifier(bd.Verifier):
     """只做警報驗證（verify_alert／recent_match／checked_recently），不巡檢。"""
     provider = PROVIDER
     label = "google-flights2"
-    parse = staticmethod(parse)
     #: JSON API：空結果就是沒有，再查也一樣，而且每月只有 150 次——不重查（Bright Data 的是 1）
     unparsed_retries = 0
 
@@ -212,10 +226,39 @@ class Verifier(bd.Verifier):
         window = self.store.api_usage_since(
             self.provider, (day - timedelta(days=WINDOW_DAYS - 1)).isoformat())
         today = self.store.api_usage_since(self.provider, day.isoformat())
-        return max(0, min(PER_RUN_MAX, DAILY_MAX - today, WINDOW_MAX - window))
+        return max(0, min(PER_RUN_MAX, (DAILY_MAX - today) // REQUESTS_PER_CHECK,
+                          (WINDOW_MAX - window) // REQUESTS_PER_CHECK))
 
     def _default_fetch(self):
         return fetch
+
+    def _read(self, body, want_carriers: str | None) -> list | None:
+        """去程清單，其中只有「查過回程、確定有直飛回程」的那一個算直飛，價格換成去回都直飛的總價。
+
+        搜尋結果的價格是來回最低，回程可能要轉機（2026-12-24 實測 KHH-KIX 02/01–02/04：12,102 是轉機
+        回程，直飛回程最低 14,485）。只查要驗證的那家航空最便宜的直飛去程；其他去程沒查過回程，
+        不知道去回都直飛要多少錢，一律不當直飛，免得寫進錯的價格。"""
+        its = parse(body)
+        if not its:
+            return None
+        want = carrier_signature(want_carriers)
+        out = [i for i in its if i.nonstop and i.token
+               and (want is None or carrier_signature(i.carriers) == want)]
+        best = min(out, key=lambda i: i.price, default=None)
+        total = self._nonstop_return_total(best.token) if best else None
+        checked = [replace(best, price=total)] if total is not None else []
+        return checked + [replace(i, nonstop=False) for i in its if i is not best or total is None]
+
+    def _nonstop_return_total(self, token: str) -> float | None:
+        """選定這個去程後，直飛回程的最低來回總價；沒有直飛回程就 None。這次請求另外記帳。"""
+        self.stats["requests"] += 1
+        ok = False
+        try:
+            totals = [i.price for i in parse(fetch_returns(token)) if i.nonstop]
+            ok = True
+        finally:
+            self.store.record_api_usage(self.provider, self.now.date().isoformat(), ok=ok)
+        return min(totals, default=None)
 
     def sweep(self, candidates, routes) -> None:      # 額度只給警報驗證
         return None
