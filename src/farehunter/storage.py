@@ -84,8 +84,8 @@ CREATE TABLE IF NOT EXISTS line_sends (
 -- 巡檢最近查過哪些行程（Bright Data 巡檢用，ADR 0004）。查到頁面卻沒有可寫入的直飛價
 -- （那天沒有直飛、航空公司對不上）時 observations 裡不會留下任何東西，沒有這張表的話
 -- 下一輪又會查同一趟、每小時白花一次額度。24 小時內不重查；紀錄留 7 天，讓冷門線記得
--- 哪些星期幾查了也沒有直飛（api_misses_by_date）。每輪巡檢前刪掉更舊的，約一千多筆。
--- parsed＝頁面上解析得到航班：解析不到的頁面（驗證碼、改版）不能拿來判斷那天有沒有飛。
+-- 哪些星期幾查了也沒有直飛（api_miss_trips）。每輪巡檢前刪掉更舊的，約一千多筆。
+-- parsed＝看得出那天有沒有飛（頁面上有航班，或 Google 明說沒有班次）；驗證碼、改版這種失敗的頁面是 0。
 CREATE TABLE IF NOT EXISTS api_checks (
     provider    TEXT NOT NULL,
     origin      TEXT NOT NULL,
@@ -705,7 +705,7 @@ class Store:
     def api_checked_since(self, provider: str, origin: str, destination: str,
                           depart_date: str, return_date: str, since: str, *,
                           parsed_only: bool = False) -> bool:
-        """since 之後這個供應商拿過這趟的頁面。parsed_only：只算解析得到航班的（parsed=1）。"""
+        """since 之後這個供應商拿過這趟的頁面。parsed_only：只算看得出結果的（parsed=1）。"""
         return self.conn.execute(
             f"""SELECT 1 FROM api_checks
                WHERE provider=? AND origin=? AND destination=? AND depart_date=?
@@ -896,23 +896,24 @@ class Store:
                  AND julianday(fetched_at) >= julianday(?)""",
             (origin, destination, start, end, since)).fetchone()[0]
 
-    def google_nonstop_by_date(self, origin: str, destination: str,
-                               since: str) -> list[tuple[str, float]]:
-        """since 之後這條航線各出發日最近一次的 Google 直飛實價時間（任何供應商），
-        回傳 (depart_date, julianday)。"""
+    def google_nonstop_trips(self, origin: str, destination: str,
+                             since: str) -> list[tuple[str, str, float]]:
+        """since 之後這條航線各行程最近一次的 Google 直飛實價時間（任何供應商），
+        回傳 (depart_date, return_date, julianday)。"""
         return [tuple(r) for r in self.conn.execute(
-            """SELECT depart_date, MAX(julianday(observed_at)) FROM observations
+            """SELECT depart_date, return_date, MAX(julianday(observed_at)) FROM observations
                WHERE origin=? AND destination=? AND source='google' AND stops=0
+                 AND return_date IS NOT NULL AND return_date != ''
                  AND julianday(observed_at) >= julianday(?)
-               GROUP BY depart_date""", (origin, destination, since))]
+               GROUP BY depart_date, return_date""", (origin, destination, since))]
 
-    def api_misses_by_date(self, provider: str, origin: str, destination: str,
-                           since: str) -> list[tuple[str, float]]:
-        """since 之後這個供應商拿到頁面、解析得到航班、卻沒有寫入任何觀測的行程，依出發日
-        回傳 (depart_date, 最近一次的 julianday)。那一趟同時寫入的觀測（observed_at 等於
-        checked_at）算有結果；解析不到航班的頁面（parsed=0）看不出那天有沒有飛，不算。"""
+    def api_miss_trips(self, provider: str, origin: str, destination: str,
+                       since: str) -> list[tuple[str, str, float]]:
+        """since 之後這個供應商拿到頁面、看得出結果、卻沒有寫入任何觀測的行程，
+        回傳 (depart_date, return_date, 最近一次的 julianday)。那一趟同時寫入的觀測（observed_at
+        等於 checked_at）算有結果；失敗的頁面（parsed=0）看不出那天有沒有飛，不算。"""
         return [tuple(r) for r in self.conn.execute(
-            """SELECT c.depart_date, MAX(julianday(c.checked_at)) FROM api_checks c
+            """SELECT c.depart_date, c.return_date, MAX(julianday(c.checked_at)) FROM api_checks c
                WHERE c.provider=? AND c.origin=? AND c.destination=? AND c.parsed=1
                  AND julianday(c.checked_at) >= julianday(?)
                  AND NOT EXISTS (
@@ -921,7 +922,7 @@ class Store:
                      AND o.destination=c.destination AND o.depart_date=c.depart_date
                      AND o.return_date=c.return_date
                      AND julianday(o.observed_at) >= julianday(c.checked_at))
-               GROUP BY c.depart_date""", (provider, origin, destination, since))]
+               GROUP BY c.depart_date, c.return_date""", (provider, origin, destination, since))]
 
     def prune_api_checks(self, provider: str, before: str) -> None:
         for table in ("api_checks", "api_check_wants"):

@@ -12,7 +12,7 @@ Bright Data 的，流程沿用 chocodata_flights.ColdSweeper，只換抓取、�
 - 每個出發日算同期查過幾趟；先補「差一兩趟就到 10 趟」的段落（馬上就能判斷），再補最缺的；
 - 那一段裡補得差不多好的日子（NEAR_BEST）先挑還沒查過的出發日（同一天出發、只換回程的價格都差不多，
   湊滿趟數行情也不準），再挑虎航官網去回加總最便宜的，比較可能查到好價；
-- 同一段日期、同一個星期幾最近查過沒有直飛的跳過；近兩週查過的行程不重查（重查不會多一趟）；
+- 同一段日期、去回的星期幾都相同的行程最近查過沒有直飛的跳過；近兩週查過的行程不重查（重查不會多一趟）；
 - 每一段都有 min_samples 趟之後，再往 2 倍、3 倍補，樣本越多同期判斷越準；3 倍也滿了就不查。
 
 **額度**：免費方案每月 5,000 點，週期從註冊日起算（每月 24 日）。抓 google.com 規定要用住宅 IP
@@ -213,22 +213,34 @@ class GapSweeper(cd.ColdSweeper):
              self.now.isoformat(timespec="seconds"))).fetchall()
         return {(r[0], r[1]) for r in rows}
 
-    def _no_flights(self, o: str, d: str, seen: set, day: date) -> bool:
-        """同一段日期、同一個星期幾，最近查過沒有直飛、而且沒查到過直飛。"""
-        span = self.rule.window_days
-        near = lambda s: (x := date.fromisoformat(s)).weekday() == day.weekday() and abs((x - day).days) <= span
-        if any(near(dep) for dep, _ in seen):
-            return False
+    def _misses(self, o: str, d: str) -> list[tuple[str, str]]:
+        """最近查過、沒有去回都直飛的行程（每一家查的都算）。"""
         since = self._ago(days=MISS_MEMORY_DAYS)
-        return any(near(dep) for p in self.checkers
-                   for dep, _ in self.store.api_misses_by_date(p, o, d, since))
+        return [(dep, ret) for p in self.checkers
+                for dep, ret, _ in self.store.api_miss_trips(p, o, d, since)]
 
-    def _trip_on(self, o: str, d: str, day: date, seen: set, tiger: dict) -> tuple[str, str] | None:
+    def _no_return_on(self, day: date, seen: set, misses: list, flies: bool) -> set[int]:
+        """這一天出發，回程落在星期幾（0＝週一）會沒有直飛：看同一段日期、同一個星期幾出發的查詢結果。
+
+        沒有直飛可能是去程沒飛、也可能是回程沒飛。那天確定有飛（查到過直飛，或 flies＝虎航官網有班次）
+        就只跳過落空過的回程；看不出來時落空一次就整天跳過，免得每種回程都白查一次。"""
+        def returns(trips):
+            pairs = ((date.fromisoformat(a), date.fromisoformat(b)) for a, b in trips)
+            return {b.weekday() for a, b in pairs
+                    if a.weekday() == day.weekday() and abs((a - day).days) <= self.rule.window_days}
+        found, missed = returns(seen), returns(misses)
+        return missed - found if found or flies or not missed else set(range(7))
+
+    def _trip_on(self, o: str, d: str, day: date, seen: set, tiger: dict,
+                 misses: list) -> tuple[str, str] | None:
         """這一天出發、還沒查過的一趟：虎航最便宜的回程優先，再來是住 STAY_NIGHTS 晚上下的。"""
         dep, since = day.isoformat(), self._ago(days=MISS_MEMORY_DAYS)
         nights = sorted(range(MIN_STAY_NIGHTS, MAX_STAY_NIGHTS + 1), key=lambda n: (abs(n - STAY_NIGHTS), n))
         rets = [(day + timedelta(days=n)).isoformat() for n in nights]
+        skip = self._no_return_on(day, seen, misses, dep in tiger)
         for ret in dict.fromkeys(([tiger[dep][1]] if dep in tiger else []) + rets):
+            if date.fromisoformat(ret).weekday() in skip:
+                continue
             if (dep, ret) not in seen and not any(
                     self.store.api_checked_since(p, o, d, dep, ret, since) for p in self.checkers):
                 return dep, ret
@@ -260,15 +272,14 @@ class GapSweeper(cd.ColdSweeper):
         tiger = {dep: (i, ret) for i, (dep, ret) in enumerate(tigerair_calendar.pairs(
             self.legs, o, d, earliest=days[0].isoformat(), limit=len(days) * 10))}
         on_day = Counter(dep for dep, _ in seen)              # 這個出發日已經查過幾趟
+        misses = self._misses(o, d)
         while open_days:
             top = gains[open_days[0]]
             tier = [i for i in open_days if gains[i] >= NEAR_BEST * top]
             tier.sort(key=lambda i: (on_day[days[i].isoformat()],
                                      tiger.get(days[i].isoformat(), (math.inf,))[0], -gains[i], i))
             for i in tier:
-                if self._no_flights(o, d, seen, days[i]):
-                    continue
-                trip = self._trip_on(o, d, days[i], seen, tiger)
+                trip = self._trip_on(o, d, days[i], seen, tiger, misses)
                 if trip:
                     return top, (o, d, *trip)
             taken = set(tier)

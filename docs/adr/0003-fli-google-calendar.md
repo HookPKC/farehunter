@@ -185,3 +185,10 @@ fli 升版後 OKA 別名 bug 是否修好（`Airport.OKA.name == "OKA"`）、Goo
   日子，TPE-NRT 3/17–3/21、4/9–4/16 共 8 個與 10/1，但附近的 3/15、4/15 都發過警報）。若要改當巡檢的
   「先查哪天」線索（像虎航官網日曆／Picker：只決定先查哪天，實價仍由 Bright Data 查），要另外寫程式，
   也要接受成功率一路往下；可以先用 `data/fli/` 回溯分析值不值得。
+
+## 2026-12-24 再確認：日曆介面走付費代理也不通
+
+想用「一次查 61 天」的日曆介面（`GetCalendarGraph`）省額度，改從 Bright Data、ZenRows（住宅 IP）、ScrapingAnt
+送，加上 GitHub 直接送當對照，一共 20 多次，沒有一次拿到價格：Bright Data 不支援這個網址，其餘都是 HTTP 200
+配錯誤代碼 13（ScrapingAnt 有兩次是 9）。不是 IP 的問題：PyPI `flights` 0.11.1 的說明寫，Google 2026-08 起要求 `x-goog-batchexecute-bgr`，
+那是網頁自己的 JavaScript 對每個請求算出來的簽章，外面送的一律拒絕；它自己也改成一天抓一頁搜尋頁。**不必再試。**

@@ -986,6 +986,28 @@ def test_serpapi_transport_errors_become_serpapi_errors_without_the_key():
                                   api_key="serp-secret", session=_S())
 
 
+def test_scrapedo_asks_for_nonstop_flights_both_ways():
+    """不帶 stops=1 的話，直飛去程的價格可能配轉機回程（2026-12-24 實測 KHH-KIX：12,102，帶了是 14,485）。
+    SerpAPI 本來就有帶。"""
+    from farehunter import scrapedo_flights as _sd, serpapi_flights as _sf
+    asked = []
+
+    class _Resp:
+        status_code = 200
+
+        def json(self):
+            return {"best_flights": []}
+
+    class _S:
+        def get(self, url, params=None, timeout=None):
+            asked.append(params)
+            return _Resp()
+
+    _sd.search_flights("KHH", "KIX", "2027-02-01", "2027-02-04", api_key="k", session=_S())
+    _sf.search_google_flights("KHH", "KIX", "2027-02-01", "2027-02-04", api_key="k", session=_S())
+    assert [p["stops"] for p in asked] == [1, 1]
+
+
 def test_scrapedo_transport_errors_become_scrapedo_errors_without_the_key():
     import pytest
     import requests as _rq

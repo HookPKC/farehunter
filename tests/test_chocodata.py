@@ -292,6 +292,16 @@ def test_an_unparsable_page_is_an_error_but_counts_as_checked(tmp_path):
                                 (NOW - timedelta(hours=1)).isoformat())
 
 
+def test_google_saying_no_flights_is_a_checked_miss_not_an_error(tmp_path, no_flights_page):
+    st = _store(tmp_path)
+    sw = cd.ColdSweeper(st, NOW, left=1, fetcher=lambda *a: no_flights_page)
+    sw.check("KHH", "CTS", _d(20), _d(25))
+    assert (sw.stats["ok"], sw.stats["errors"], sw.stats["no_direct"]) == (1, 0, 1)
+    assert [t[:2] for t in st.api_miss_trips(cd.PROVIDER, "KHH", "CTS", "2026-11-01")] == [(_d(20), _d(25))]
+    prefer, avoid = sw._weekdays("KHH", "CTS")
+    assert (prefer, avoid) == (frozenset(), {(NOW + timedelta(days=20)).weekday()})
+
+
 # ---- runner 整合 ------------------------------------------------------------------
 
 def _run(tmp_path, monkeypatch, fetch, offers=None):

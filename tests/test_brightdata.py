@@ -16,6 +16,8 @@ import farehunter.runner as runner_mod                              # noqa: E402
 from farehunter.models import Offer                                 # noqa: E402
 from farehunter.storage import Store                                # noqa: E402
 
+from conftest import google_page, search_results                     # noqa: E402
+
 NOW = datetime(2026, 11, 15, 6, 17, tzinfo=timezone.utc)
 DEP = (NOW.date() + timedelta(days=40)).isoformat()
 RET = (NOW.date() + timedelta(days=45)).isoformat()
@@ -71,6 +73,62 @@ def test_select_writes_the_cheapest_direct_and_the_wanted_airline():
     assert len(offers) == 1 and matched is None
     # 沒有任何直飛（或代碼都對不上）：什麼都不寫
     assert bd.select("TPE", "KIX", DEP, RET, bd.parse(_page(_label("1", "Peach", False))))[0] == []
+
+
+# ---- 網址：去程和回程都限定直飛 ------------------------------------------------------
+
+@pytest.mark.parametrize("trip, tfs", [
+    # PyPI flights 0.11.1 對同一趟（去回都直飛、1 位成人、經濟艙）產生的 tfs
+    (("KHH", "NRT", "2027-03-01", "2027-03-06"),
+     "CBwQAhogEgoyMDI3LTAzLTAxKABqBwgBEgNLSEhyBwgBEgNOUlQaIBIKMjAyNy0wMy0wNigAagcIARIDTlJUcgcIARIDS0hIQAFIAXABmAEB"),
+    (("TPE", "KIX", "2027-04-10", "2027-04-15"),
+     "CBwQAhogEgoyMDI3LTA0LTEwKABqBwgBEgNUUEVyBwgBEgNLSVgaIBIKMjAyNy0wNC0xNSgAagcIARIDS0lYcgcIARIDVFBFQAFIAXABmAEB"),
+])
+def test_the_search_page_is_limited_to_nonstop_both_ways(trip, tfs):
+    """不限定的話，頁面上直飛去程的價格可能配的是轉機回程（KHH-KIX 02/01–02/04：12,102 vs 14,485）。"""
+    assert bd.search_url(*trip) == f"https://www.google.com/travel/flights?tfs={tfs}&curr=TWD&hl=en&gl=tw"
+
+
+# ---- 「沒有班次」是答案，不是頁面失敗 --------------------------------------------------
+
+def test_google_saying_there_are_no_flights_is_an_answer(no_flights_page):
+    assert bd.parse(no_flights_page) == [] and bd.no_flights(no_flights_page)
+    assert bd.read_page(no_flights_page) == []
+
+
+@pytest.mark.parametrize("page", [
+    "<html><head><title>Verifying...</title></head></html>",                               # 驗證頁
+    google_page("Before you continue to Google"),                                          # 同意頁
+    google_page("Find Cheap Flights Worldwide", [[None, None, 0, "s" * 23], [[]]]),        # 機房 IP 拿到的首頁
+    google_page("Taipei City to Tokyo | Google Flights", search_results(reason=None)),     # 有結果區塊、沒有標記
+    google_page("Taipei City to Tokyo | Google Flights", search_results(reason="cheaper")),    # 別的理由的建議
+    google_page("Taipei City to Tokyo | Google Flights", search_results(rows=[[["航班"]]])),    # 資料裡有航班
+    google_page("Taipei City to Tokyo | Google Flights").replace("<body>", "<body><script>"
+                "AF_initDataCallback({key: 'ds:1', isError: true, hash: '2', data:[oops, sideChannel: {}});</script>"),
+    None,
+])
+def test_anything_without_googles_own_marker_is_a_failed_page(page):
+    """寧可再查一次，也不要把失敗記成那天沒飛。"""
+    assert not bd.no_flights(page)
+    if page is not None:
+        assert bd.read_page(page) is None
+
+
+def test_a_page_with_flights_is_read_as_usual():
+    page = _page(_label("8,004", "Scoot"))
+    assert [i.price for i in bd.read_page(page)] == [8004.0]
+
+
+def test_no_flights_is_recorded_as_a_checked_trip_without_a_price(tmp_path, no_flights_page, caplog):
+    st = _store(tmp_path)
+    v = bd.Verifier(st, NOW, allowance=5, fetcher=lambda *a: no_flights_page)
+    with caplog.at_level("INFO", logger="farehunter.brightdata_flights"):
+        assert v.verify_alert("KHH", "NGO", DEP, RET, "IT") is None
+    assert v.stats["requests"] == 1 and v.stats["alert_retries"] == 0        # 是答案，不必同一輪再查一次
+    assert (v.stats["ok"], v.stats["errors"], v.stats["no_direct"], v.stats["recorded"]) == (1, 0, 1, 0)
+    assert _google_rows(st) == [] and "沒有去回都直飛的班次" in caplog.text
+    assert st.api_checked_since("brightdata", "KHH", "NGO", DEP, RET, "2026-11-01", parsed_only=True)
+    assert [t[:2] for t in st.api_miss_trips("brightdata", "KHH", "NGO", "2026-11-01")] == [(DEP, RET)]
 
 
 # ---- 配速 ------------------------------------------------------------------------
@@ -648,6 +706,32 @@ def test_checks_through_the_real_path_are_classified_right(tmp_path):
         v.check("KHH", "NGO", _next(wd), _ret(_next(wd)))
     known = bd.Verifier(st, NOW + timedelta(hours=1), allowance=0).weekday_outcomes("KHH", "NGO")
     assert (known.prefer, known.avoid) == (frozenset({MON}), frozenset({TUE}))
+
+
+def test_a_weekday_is_judged_by_trips_of_the_same_length(tmp_path):
+    """直飛要去回都有：KHH-NGO 週六出發住 4 晚（週三回）有飛，住 5 晚（週四回）沒有。固定日期一律住 5 晚，
+    不能因為 4 晚的查到了，就一直去查 5 晚的。"""
+    st = _store(tmp_path)
+    sat = _next(SAT)
+    _check(st, "KHH", "NGO", sat, NOW - timedelta(days=2))                      # 住 5 晚：沒有
+    four = (datetime.fromisoformat(sat) + timedelta(days=4)).date().isoformat()
+    st.record(Offer("KHH", "NGO", sat, four, 9000.0, "TWD", "IT", 0, "", source="google",
+                    provider="brightdata"), observed_at=(NOW - timedelta(days=1)).isoformat(timespec="seconds"))
+    known = bd.Verifier(st, NOW, allowance=0).weekday_outcomes("KHH", "NGO")
+    assert known == (frozenset(), frozenset({SAT}))
+
+
+def test_trips_leaving_the_same_day_are_kept_apart_by_return(tmp_path):
+    st = _store(tmp_path)
+    at = (NOW - timedelta(days=1)).isoformat(timespec="seconds")
+    trips = [(DEP, (datetime.fromisoformat(DEP) + timedelta(days=n)).date().isoformat()) for n in (4, 5)]
+    for dep, ret in trips:
+        st.record_api_check("brightdata", "KHH", "NGO", dep, ret, at)                    # 查過、沒有直飛
+        st.record(Offer("KHH", "CTS", dep, ret, 9000.0, "TWD", "IT", 0, "", source="google",
+                        provider="brightdata"), observed_at=at)                         # 查到直飛
+    since = (NOW - timedelta(days=7)).isoformat()
+    assert sorted(t[:2] for t in st.api_miss_trips("brightdata", "KHH", "NGO", since)) == trips
+    assert sorted(t[:2] for t in st.google_nonstop_trips("KHH", "CTS", since)) == trips
 
 
 def test_cold_route_sweep_skips_weekdays_without_direct_flights(tmp_path):

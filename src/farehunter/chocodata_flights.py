@@ -36,8 +36,8 @@ from urllib.parse import quote, quote_plus
 import requests
 
 from .brightdata_flights import (MIN_LEAD_DAYS, RECHECK_HOURS, HIT_MEMORY_DAYS,
-                                 MISS_MEMORY_DAYS, anchor_trips, page_hint, parse, search_url,
-                                 select)
+                                 MISS_MEMORY_DAYS, anchor_trips, page_hint, read_page, search_url,
+                                 select, weekday_results)
 from .brightdata_flights import PROVIDER as BRIGHTDATA
 from . import calendar_hints, tigerair_calendar
 
@@ -192,18 +192,11 @@ class ColdSweeper:
                 or self.store.dead_trip(o, d, dep, ret, self._ago(days=MISS_MEMORY_DAYS)))
 
     def _weekdays(self, o: str, d: str) -> tuple[frozenset, frozenset]:
-        """(有直飛的星期幾, 最近落空的星期幾)，以最近一次為準；落空看兩家供應商。"""
-        hits = self.store.google_nonstop_by_date(o, d, self._ago(days=HIT_MEMORY_DAYS))
+        """(有直飛的星期幾, 最近落空的星期幾)，以最近一次為準；落空看 checkers 每一家。"""
         since = self._ago(days=MISS_MEMORY_DAYS)
-        misses = [m for p in self.checkers for m in self.store.api_misses_by_date(p, o, d, since)]
-        latest: dict[int, tuple[float, bool]] = {}
-        for rows, hit in ((hits, True), (misses, False)):
-            for dep, jd in rows:
-                wd = datetime.fromisoformat(dep).weekday()
-                if wd not in latest or jd > latest[wd][0]:
-                    latest[wd] = (jd, hit)
-        return (frozenset(wd for wd, (_, h) in latest.items() if h),
-                frozenset(wd for wd, (_, h) in latest.items() if not h))
+        return weekday_results(
+            self.store.google_nonstop_trips(o, d, self._ago(days=HIT_MEMORY_DAYS)),
+            [m for p in self.checkers for m in self.store.api_miss_trips(p, o, d, since)])
 
     def queues(self, candidates) -> dict[tuple[str, str], list[tuple[str, str, str | None]]]:
         """各冷門線的候選：先放本輪快取裡最便宜的直飛來回，再用固定日期補到 TRIPS_PER_ROUTE。"""
@@ -272,10 +265,10 @@ class ColdSweeper:
         try:
             page = self.fetch(o, d, dep, ret)
             self._credits_back()
-            itineraries = parse(page)
+            itineraries = read_page(page)
             self.store.record_api_check(self.provider, o, d, dep, ret, stamp,
-                                        parsed=bool(itineraries))
-            if not itineraries:
+                                        parsed=itineraries is not None)
+            if itineraries is None:
                 raise ChocoDataError(f"page fetched but no itineraries parsed（{page_hint(page)}）")
             ok = True
             offers, _ = select(o, d, dep, ret, itineraries, carriers)

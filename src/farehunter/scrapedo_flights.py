@@ -45,6 +45,7 @@ def search_flights(origin: str, destination: str, outbound: str, ret: str,
             "outbound_date": outbound,
             "return_date": ret,
             "currency": currency,
+            "stops": 1,                 # 1 = 去回都只要直飛；不給的話直飛去程的價格可能配轉機回程
             "sort_by": 2,               # price ascending
             "hl": "zh-TW",
         }, timeout=90)

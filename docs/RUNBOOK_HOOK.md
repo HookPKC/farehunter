@@ -151,7 +151,7 @@ FAIL 時看 `shadow_within_by_provider`／`calendar_vs_ref_by_provider`，分得
 
 - **看用量**：monitor 的 log 裡有一行「Bright Data 本輪：{…}」，`requests` 是這輪送出幾次、
   `errors` 是失敗幾次（其中 `timeouts` 是等不到回應的）、`recorded` 是寫進幾筆 Google 實價、
-  `no_direct` 是頁面正常但那趟沒有可寫入的直飛價、`ok_over_60s` 是等超過 60 秒才成功拿到
+  `no_direct` 是頁面正常但那趟沒有去回都直飛的班次（或航空公司名稱對不上）、`ok_over_60s` 是等超過 60 秒才成功拿到
   結果的次數（2026-11-09 起等待上限放寬到 120 秒，這個數字大致就是放寬救回來的）。每月
   5,000 次免費、1 日重置，程式會自動配速用到約 4,750 次；用完就停，不會扣款。一輪花在
   Bright Data 上的時間到 10 分鐘就不再送新的請求（所以連續逾時的輪次，`requests` 會比
@@ -163,7 +163,8 @@ FAIL 時看 `shadow_within_by_provider`／`calendar_vs_ref_by_provider`，分得
   驗證頁。2026-12-11 起約三分之一的頁面是這種（之前約 15%），跟查哪一趟無關：巡檢就是少一筆；
   警報發出前的驗證碰到時，同一輪會再查一次（`alert_retries`），多半就拿到。括號裡的標題是
   「Before you continue…」是同意頁；標題正常、特徵有「有 aria-label」卻解析不到，才比較像
-  Google 改版（要修 `brightdata_flights.parse`）。
+  Google 改版（要修 `brightdata_flights.parse`；若都是冷門線沒飛的日子，修 `no_flights`）。
+- **log 有「Google 說沒有去回都直飛的班次」**：正常結果，那兩天就是沒有直飛（2026-12-25 起只抓去回都直飛）。
 - **想停用**：到 GitHub repo → Settings → Secrets and variables → Actions，刪掉
   `BRIGHTDATA_API_KEY`。下一輪起就完全不碰 Bright Data。
 - **安全**：Bright Data 後台或 API 給的 zone 密碼、金鑰，都不要貼進對話、文件或 commit。
@@ -232,11 +233,12 @@ Bright Data 驗證不到某一則警報時（頁面上沒有那家航空、逾�
 google-flights2（RapidAPI，每月 150 次免費）查一次。查到同一家航空的直飛價就照實價判斷：夠便宜→
 以「已驗證」廣播；不便宜→不發。查不到→照舊以「未驗證」只發給你。
 
-- **看用量**：monitor 的 log 有一行「google-flights2 本輪：{…}」。程式每天最多 6 次、30 天最多 130 次。
+- **看用量**：monitor 的 log 有一行「google-flights2 本輪：{…}」。驗證一則要查 2 次（去程、直飛回程），程式每天
+  最多 10 次、30 天最多 130 次。
 - **Picker 線索**（同一天起）：每週替 KHH-OKA／NGO／FUK 抓 Google 日曆的每日最低價，告訴巡檢先查哪
   幾天。這個價格含轉機，**只當線索**：不顯示、不發警報、不寫進價格資料；巡檢查到直飛實價才算數。
   log 那行是「google-flights2 Picker 本輪：{…}」，`skipped: fresh` 表示這週都抓過了、`quota` 表示
-  額度要留給警報驗證（近 30 天 ≥ 65 次或當天 ≥ 3 次就不抓）、`off` 表示被關掉。開關是 `calendar_hints.py`
+  額度要留給警報驗證（近 30 天 ≥ 90 次或當天 ≥ 3 次就不抓）、`off` 表示被關掉。開關是 `calendar_hints.py`
   的 `ENABLED`。2026-12-14 曾因比較方法算錯被關掉、當天改回：線索日在名古屋命中率最高、沖繩很接近門檻，
   關掉的話名額會讓給幾乎查不到便宜票的固定日期（數字見 ADR 0005 文末）。
 - **壞了不影響任何事**：只是少了第二次驗證。想停用就刪掉 repo secret `RAPIDAPI_KEY`。
@@ -459,6 +461,9 @@ log 也印同樣的文字（「自我檢查發現問題」）。三種問題：
 
 這不是故障，不用回報、不用修。頁面上的「≈」「約」「近期觀測」「以 Google
 Flights 為準」字樣就是在標示這件事。
+
+**Google 顯示的反而便宜一點，而且差距固定**：我們的價格是去程和回程**都直飛**（2026-12-25 起），Google 去程清單
+顯示的是「來回最低」，回程可能要轉機。點選去程後，回程清單裡挑直飛的那個，價格就會一樣。
 
 ## 9. 系統防護總覽（給未來接手者的地圖）
 

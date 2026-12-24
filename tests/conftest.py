@@ -18,6 +18,8 @@
 時」的行為，就明確傳 `api_key=` 參數（見 test_quota.py），意圖留在測試裡，
 不依賴執行環境。
 """
+import base64
+import json
 import sys
 from pathlib import Path
 
@@ -88,3 +90,33 @@ def _no_real_tigerair(monkeypatch):
     """
     monkeypatch.setattr(_tigerair, "fetch", _tigerair_offline)
     monkeypatch.setattr(_tigerair, "PAUSE_S", 0)
+
+
+def google_page(title: str, results=None) -> str:
+    """Google Flights 頁面的骨架：標題＋內嵌的搜尋結果（ds:1），沒有任何航班的 aria-label。"""
+    blocks = "" if results is None else (
+        "<script nonce=\"x\">AF_initDataCallback({key: 'ds:0', hash: '1', data:[[null,1]], sideChannel: {}});</script>"
+        "<script nonce=\"x\">AF_initDataCallback({key: 'ds:1', hash: '2', data:"
+        + json.dumps(results) + ", sideChannel: {}});</script>")
+    return f"<html><head><title>{title}</title></head><body>{blocks}</body></html>"
+
+
+def suggestion_token(reason: str) -> str:
+    """「改查這幾天」每一筆帶的代碼：protobuf 再 base64，裡面寫著為什麼建議（沒有航班時是 noresults）。"""
+    note = f"{reason}|agg:20270113-20270118".encode()
+    raw = b"\x0a\x34" + b"H" * 52 + b"\x12" + bytes([len(note)]) + note + b"\x1a\x08\x08\x95y\x10\x00\x1a\x03TWD"
+    return base64.b64encode(raw).decode()
+
+
+def search_results(*, rows=None, reason: str | None = "noresults") -> list:
+    """ds:1 的形狀（2026-12-24 實測 KHH-NGO 01/14–01/19 縮小）：第 2、3 格是航班列、第 6 格是建議改查的日子。"""
+    tips = None if reason is None else [[None, None, None, None, [[
+        ["2027-01-13", "2027-01-18", [[None, 15509], suggestion_token(reason)], [1, 1], [1, 1]],
+        ["2027-01-13", "2027-01-20", [[None, 16309], suggestion_token(reason)], [1, 1], [1, 1]]]]]]
+    return [[None, [0] * 6, 0, "s" * 23, "S" * 52], [[], []], None, rows, None, None, tips, [[], []]]
+
+
+@pytest.fixture
+def no_flights_page() -> str:
+    """Google 明說「這兩天沒有去回都直飛的班次」的頁面。"""
+    return google_page("Kaohsiung City to Nagoya | Google Flights", search_results())
