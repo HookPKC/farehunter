@@ -1,0 +1,24 @@
+name: Probe tfs（一次性）
+# 一次性探測：抓 Google Flights 頁面時 tfs= 與 q= 的成功率比較。只在工作分支執行，唯讀，做完就刪。
+on:
+  push:
+    branches: ["claude/funny-thompson-pu3xyg"]
+    paths: [".github/workflows/probe-tfs.yml", "scripts/probe_tfs.py"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - env:
+          BRIGHTDATA_API_KEY: ${{ secrets.BRIGHTDATA_API_KEY }}
+          BRIGHTDATA_ZONE: ${{ secrets.BRIGHTDATA_ZONE }}
+          SCRAPINGANT_API_KEY: ${{ secrets.SCRAPINGANT_API_KEY }}
+          ZENROWS_API_KEY: ${{ secrets.ZENROWS_API_KEY }}
+        run: python scripts/probe_tfs.py
