@@ -80,6 +80,8 @@ jobs:
           RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
           # ScrapingAnt（ADR 0005）：每月重置的免費額度（約 950 頁），同一套冷門線巡檢、接替 ChocoData。沒設就跳過
           SCRAPINGANT_API_KEY: ${{ secrets.SCRAPINGANT_API_KEY }}
+          # ZenRows（ADR 0005、0006）：每月 5,000 點（約 450 頁、24 日重置），專補同期資料最少的出發日。沒設就跳過
+          ZENROWS_API_KEY: ${{ secrets.ZENROWS_API_KEY }}
           FAREHUNTER_FORCE: ${{ inputs.force && '1' || '' }}
         run: python run.py
 

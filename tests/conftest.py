@@ -41,6 +41,7 @@ API_KEY_ENV_VARS = (
     "CHOCODATA_API_KEY",
     "RAPIDAPI_KEY",
     "SCRAPINGANT_API_KEY",    # 設了 runner 就會真的去打 ScrapingAnt（ADR 0005）
+    "ZENROWS_API_KEY",        # 設了 runner 就會真的去打 ZenRows（ADR 0005）
 )
 
 

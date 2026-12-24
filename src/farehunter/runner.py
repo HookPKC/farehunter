@@ -21,6 +21,7 @@ from . import price_state
 from . import brightdata_flights as brightdata
 from . import chocodata_flights as chocodata
 from . import scrapingant_flights as scrapingant
+from . import zenrows_flights as zenrows
 from . import gflights2_flights as gflights2
 from . import calendar_hints
 from . import seasonal
@@ -158,7 +159,7 @@ def _downgrade_without_news(store, offer, pstate, csig) -> bool:
 
 #: 巡檢供應商：它們寫入的是 Google 直飛實價（ADR 0004／0005）
 SWEEP_PROVIDERS = (brightdata.PROVIDER, chocodata.PROVIDER, gflights2.PROVIDER,
-                   scrapingant.PROVIDER)
+                   scrapingant.PROVIDER, zenrows.PROVIDER)
 SWEEP_ALERT_MIN_LEAD_DAYS = 2
 #: 別的排程寫入的 Google 直飛實價：SerpAPI、Scrape.do（FSC Snapshot、Verify Airlines，每天各一次）。
 #: 2026-12-23 前巡檢警報只看本輪上面那幾家，這兩家查到的低價一則都沒發：30 天漏 4 趟，例如
@@ -671,6 +672,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
         # 變化的（收集中，不通知），並把「去回加總最便宜」的日子交給下面兩個巡檢先查。官網價不寫進
         # 價格資料；抓不到就沒有虎航線索，巡檢照舊。Aviasales 全滅的輪次不 commit，所以不抓。
         tiger_hints: dict = {}
+        legs: dict = {}
         if not all_searches_failed(summary):
             try:
                 legs, summary["tigerair"] = tigerair_calendar.collect(store, now, route_pairs)
@@ -730,6 +732,18 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
                 log.info("ScrapingAnt 本輪：%s", ant.stats)
             except Exception:
                 log.exception("ScrapingAnt 巡檢意外失敗，本輪略過")
+
+        # ZenRows（ADR 0005、0006）：每月重置的免費額度，專補「同期查過最少」的出發日，讓同期低價判斷得了，
+        # 八條線一起比。放在其他巡檢之後，它們這輪查到的都算進去。
+        if zenrows.configured() and not all_searches_failed(summary):
+            try:
+                gaps = zenrows.GapSweeper(store, now, route_pairs, rule=seasonal.rule_from(defaults),
+                                          legs=legs)
+                gaps.sweep()
+                summary["zenrows"] = gaps.stats
+                log.info("ZenRows 本輪：%s", gaps.stats)
+            except Exception:
+                log.exception("ZenRows 巡檢意外失敗，本輪略過")
 
         # 巡檢查到的直飛實價低於門檻 → 警報（只限 sweep_alerts 航線）。Aviasales 全滅的輪次
         # 不 commit，記下的警報會消失、下一輪重發，所以不跑。

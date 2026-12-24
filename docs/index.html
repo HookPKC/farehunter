@@ -794,6 +794,9 @@ function renderUsage(u, env){
   const a = u.scrapingant;
   if(a) rows.push(row("ScrapingAnt（冷門線 Google 實價）", a.used, a.limit, `${fmt(a.used)} / ${fmt(a.limit)} 頁`,
     `近 ${a.window_days} 天程式用掉的頁數（每月重置，程式照剩餘點數配速到重置日）；成功 ${fmt(a.ok)} 頁、今天 ${a.today} 頁`));
+  const z = u.zenrows;
+  if(z) rows.push(row("ZenRows（補同期資料的 Google 實價）", z.used, z.limit, `${fmt(z.used)} / ${fmt(z.limit)} 頁`,
+    `近 ${z.window_days} 天程式用掉的頁數，專挑同期查過最少的出發日（每月重置，程式照剩餘點數配速）；成功 ${fmt(z.ok)} 頁、今天 ${z.today} 頁`));
   if(g) rows.push(row("google-flights2（警報第二驗證）", g.used, g.limit, `${fmt(g.used)} / ${fmt(g.limit)} 次`,
     `近 ${g.window_days} 天程式用掉的次數（方案每月 ${g.plan_limit} 次，程式用到 ${g.limit} 次為止；手動探測不算在內）；成功 ${fmt(g.ok)} 次、今天 ${g.today} / ${g.daily_max} 次`));
   if(s) rows.push(row("SerpAPI（每日快照與驗證）", s.limit - s.left, s.limit, `剩 ${fmt(s.left)} / ${fmt(s.limit)} 次`,
