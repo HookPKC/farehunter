@@ -95,25 +95,54 @@ def once(call, url, trip):
     return got, f"{note}（{len(r.text):,} 字、{secs:.0f} 秒）"
 
 
+def jetstar(o, d, start, end):
+    r = requests.get("https://digitalapi.jetstar.com/v1/farecache/flights/batch/availability-with-fareclasses",
+                     params={"flightCount": "1", "includeSoldOut": "true", "requestType": "Original", "from": start,
+                             "end": end, "departures": o, "arrivals": d, "direction": "outbound", "paxCount": "1",
+                             "includeFees": "true"}, timeout=30,
+                     headers={"Accept": "application/json", "culture": "en-AU", "Origin": "https://www.jetstar.com",
+                              "Referer": "https://www.jetstar.com/au/en/home"})
+    if r.status_code != 200:
+        return {}, f"HTTP {r.status_code}"
+    days, cur = {}, None
+    for b in r.json() or []:
+        cur = b.get("currencyCode") or cur
+        for ymd, rows in (((b.get("routes") or {}).get(f"{o}{d}".lower()) or {}).get("flights") or {}).items():
+            ps = [float(x["price"]) for x in rows or [] if x.get("price") and not x.get("soldOut") and not x.get("stopCount")]
+            if ps:
+                days[f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:]}"] = min(ps)
+    return days, cur
+
+
 def main():
+    from datetime import timedelta
     con = sqlite3.connect("file:prices.db?mode=ro", uri=True)
-    pick = con.execute("""SELECT origin, destination, depart_date, return_date FROM observations
-        WHERE source='google' AND fare_class='any' AND stops=0 AND observed_at >= datetime('now','-20 hours')
-          AND depart_date >= date('now','+3 day') GROUP BY 1,2 ORDER BY 1,2""").fetchall()
-    print("一、ScrapingAnt 的失敗頁，ds:1 裡有沒有航班")
-    for trip in pick[:7]:
+    print("一、捷星官網（免費、不用金鑰）")
+    a, b = date.today() + timedelta(days=2), date.today() + timedelta(days=130)
+    for o, d in (("KHH", "NRT"), ("TPE", "KIX"), ("TPE", "NRT"), ("KHH", "OKA"), ("KHH", "KIX")):
+        out, back, cur = {}, {}, set()
+        for lo in range(0, 130, 31):                  # 一次最多查一個月左右
+            x, c1 = jetstar(o, d, (a + timedelta(days=lo)).isoformat(), min(b, a + timedelta(days=lo + 30)).isoformat())
+            y, c2 = jetstar(d, o, (a + timedelta(days=lo)).isoformat(), min(b, a + timedelta(days=lo + 30)).isoformat())
+            out.update(x); back.update(y); cur |= {c1, c2}
+        fx = lambda p, c: p * (0.205 if c == "JPY" else 1)
+        rows = con.execute("""SELECT depart_date, return_date, price FROM observations WHERE origin=? AND destination=?
+            AND source='google' AND fare_class='any' AND stops=0 AND carriers='GK' AND observed_at >= datetime('now','-3 days')
+            GROUP BY 1,2""", (o, d)).fetchall()
+        r = [p / (out[x] + fx(back[y], "JPY")) for x, y, p in rows if x in out and y in back]
+        r.sort()
+        print(f"  {o}-{d}：去程 {len(out)} 天、回程 {len(back)} 天，幣別 {sorted(str(c) for c in cur)}；"
+              f"跟近 3 天捷星實價對得上 {len(r)} 趟，實價／官網去回加總 " + (f"中位 {r[len(r)//2]:.2f}（{r[0]:.2f}～{r[-1]:.2f}）" if r else "—"))
+    print("二、沒有直飛的日子，tfs 限直飛的頁面長怎樣（ZenRows）")
+    for t, note in ((("KHH", "NGO", "2027-01-12", "2027-01-14"), "名古屋週二沒飛"),
+                    (("KHH", "FUK", "2027-02-09", "2027-02-14"), "福岡回程那天沒直飛")):
         try:
-            r = scrapingant(bd.search_url(*trip))
+            r = zenrows(tfs_url(*t))
         except Exception as e:
             print("  連線錯誤", type(e).__name__); continue
-        n = len(bd.parse(r.text)) if r.status_code == 200 else 0
-        print(f"  {trip[0]}-{trip[1]}：HTTP {r.status_code}，畫面上 {n} 個行程；ds:1 {ds1(r.text)}；{bd.page_hint(r.text)[:60]}")
-    print("二、高雄⇄大阪 2/1～2/4 的價格，依限定方式（ZenRows）")
-    t = ("KHH", "KIX", "2027-02-01", "2027-02-04")
-    for label, url in (("q=（現在的寫法）", bd.search_url(*t)), ("tfs 不限轉機", tfs_url(*t, (False, False))),
-                       ("tfs 只限去程直飛", tfs_url(*t, (True, False))), ("tfs 去回都直飛", tfs_url(*t, (True, True)))):
-        got, note = once(zenrows, url, t)
-        print(f"  {label}：直飛最低 {f'{got:,.0f}' if got else '✗'}（{note}）")
+        low = r.text.lower()
+        said = [w for w in ("no options", "no flights", "no results", "nonstop only", "no nonstop", "didn't find", "try changing") if w in low]
+        print(f"  {note}：HTTP {r.status_code}，畫面 {len(bd.parse(r.text))} 個行程，ds:1 {ds1(r.text)}，{bd.page_hint(r.text)[:80]}，關鍵字 {said}")
 
 
 if __name__ == "__main__":
