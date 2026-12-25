@@ -28,3 +28,4 @@ Single-context：根目錄一份 `CONTEXT.md` + `docs/adr/`。See `docs/agents/d
 - `docs/adr/0004-brightdata-google-prices.md` — Bright Data 免費額度補 Google 實價（警報前驗證＋每小時巡檢、配速、帳本）
 - `docs/adr/0005-more-fare-apis.md` — 外部「更多機票 API」比較表的對照；ChocoData 經通用擷取 universal.get 抓 Google Flights 與 Bright Data 4/4 一致（接入另案）
 - `docs/adr/0006-seasonal-threshold.md` — 同期低價：警報門檻跟著出發日期走（固定門檻換季會過期）、大跌的價格上限、用重播挑參數的方法
+- `docs/adr/0007-sweep-recheck.md` — 巡檢多久重查一次、先查哪些：每一種查價換到幾則通知的實測，離通知門檻越遠隔越久

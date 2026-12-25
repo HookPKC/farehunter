@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from farehunter import brightdata_flights as bd                     # noqa: E402
 from farehunter import chocodata_flights as cd                      # noqa: E402
+from farehunter import gap_fill                                     # noqa: E402
 from farehunter import official_fares                               # noqa: E402
 from farehunter import seasonal                                     # noqa: E402
 from farehunter import zenrows_flights as zr                        # noqa: E402
@@ -166,6 +167,10 @@ def _gaps(st, *routes, legs=None, left=1, fetch=None, rule=None):
                          fetcher=fetch or (lambda *a: _page()))
 
 
+def _picker(st, *routes, legs=None):
+    return gap_fill.GapPicker(st, NOW, routes or (OKA,), legs=legs)
+
+
 def test_the_gap_count_is_what_the_seasonal_rule_sees(st):
     """缺口算的趟數要跟同期低價拿來比的趟數完全一樣，否則會補錯地方。"""
     rnd = random.Random(7)
@@ -176,9 +181,9 @@ def test_the_gap_count_is_what_the_seasonal_rule_sees(st):
               source=rnd.choice(["google", "google", "aviasales"]), provider=rnd.choice(["brightdata", "serpapi"]))
     _seen(st, OKA, 1, 6, at=_at(hours=2))                          # 查的時候明天就出發：兩邊都不算
     _seen(st, OKA, 5, 10, at=_at(hours=12))
-    g = _gaps(st)
+    g = _picker(st)
     days = g._days()
-    counts = zr._counts([date.fromisoformat(a) for a, _ in g._seen_trips(*OKA)], days, 14)
+    counts = gap_fill._counts([date.fromisoformat(a) for a, _ in g._seen_trips(*OKA)], days, 14)
     just_after = (NOW + timedelta(seconds=1)).isoformat(timespec="seconds")
     for i, day in enumerate(days):
         want = st.recent_trip_prices(*OKA, (day - timedelta(days=14)).isoformat(), (day + timedelta(days=14)).isoformat(),
@@ -190,11 +195,26 @@ def test_a_stretch_that_is_almost_complete_comes_first(st):
     """名古屋 30～38 天後那段已有 9 趟、差 1 趟就能判斷；沖繩整條都沒查過。先補名古屋。"""
     for i in range(9):
         _seen(st, NGO, 30 + i, 35 + i)
-    g = _gaps(st, OKA, NGO)
+    g = _picker(st, OKA, NGO)
     o, d, dep, _ = g.next_trip()
     assert (o, d) == NGO and 16 <= (date.fromisoformat(dep) - NOW.date()).days <= 52
     assert dep not in {_d(30 + i) for i in range(9)}                 # 換一個還沒查過的出發日
-    assert g.stats["gap_days"] == 2 * len(g._days())                 # 兩條線每一天都還不到 10 趟
+    assert g.gap_days == 2 * len(g._days())                          # 兩條線每一天都還不到 10 趟
+
+
+def test_each_pick_sees_what_the_last_one_found_and_skips_what_was_just_tried(st):
+    """Bright Data 一輪會連續挑好幾趟：查到的馬上算進同期，沒查成的（斷線）這輪不再挑。"""
+    g, picked = _picker(st, OKA, NGO), []
+    for _ in range(4):
+        trip = g.next_trip(set(picked))
+        picked.append(trip)
+        if len(picked) != 2:                                         # 第 2 趟沒查成
+            _seen(st, trip[:2], *((date.fromisoformat(x) - NOW.date()).days for x in trip[2:]), at=AT)
+    assert len(set(picked)) == 4
+    seen = {(*r, a, b) for r in (OKA, NGO) for a, b in g._seen_trips(*r)}
+    assert seen == set(picked) - {picked[1]}
+    g.next_trip()
+    assert {(*r, a, b) for r in (OKA, NGO) for a, b in g._seen[r]} == seen
 
 
 def _legs(route, cheap_dep, cheap_stay=3):
@@ -207,9 +227,9 @@ def _legs(route, cheap_dep, cheap_stay=3):
 
 def test_among_equally_good_days_tigerairs_cheapest_is_checked_first(st):
     legs = _legs(OKA, 60)
-    assert _gaps(st, legs=legs).next_trip() == (*OKA, _d(60), _d(63))
+    assert _picker(st, legs=legs).next_trip() == (*OKA, _d(60), _d(63))
     _seen(st, OKA, 60, 66)                                          # 那天已經查過一趟：換別的出發日
-    dep = _gaps(st, legs=legs).next_trip()[2]
+    dep = _picker(st, legs=legs).next_trip()[2]
     assert dep != _d(60)
 
 
@@ -219,7 +239,7 @@ def _wd(n):
 
 def test_a_weekday_that_may_not_fly_is_skipped_after_one_miss(st):
     """看不出那天有沒有飛（沒查到過直飛、虎航官網也沒班次）：落空一次就整天跳過，不把每種回程都試一遍。"""
-    g = _gaps(st)
+    g = _picker(st)
     st.record_api_check("brightdata", *OKA, _d(60), _d(65), _at(days=2), parsed=True)          # 查過、沒有直飛
     misses = g._misses(*OKA)
     assert misses == [(_d(60), _d(65))]
@@ -231,12 +251,12 @@ def test_a_weekday_that_may_not_fly_is_skipped_after_one_miss(st):
 def test_a_day_that_flies_only_skips_the_returns_that_failed(st):
     """那天確定有飛（虎航官網有班次，或附近查到過直飛）：只跳過落空的那個回程星期幾。"""
     legs = _legs(OKA, 60, cheap_stay=5)
-    assert _gaps(st, legs=legs).next_trip() == (*OKA, _d(60), _d(65))
+    assert _picker(st, legs=legs).next_trip() == (*OKA, _d(60), _d(65))
     st.record_api_check("brightdata", *OKA, _d(67), _d(72), _at(days=2), parsed=True)          # 差 7 天，去回星期幾都相同
-    dep, ret = _gaps(st, legs=legs).next_trip()[2:]
+    dep, ret = _picker(st, legs=legs).next_trip()[2:]
     assert dep == _d(60) and date.fromisoformat(ret).weekday() != _wd(65)
     # 虎航官網沒班次、但附近同一個星期幾出發查到過直飛：一樣只跳過那個回程
-    g, day = _gaps(st), date.fromisoformat(_d(60))
+    g, day = _picker(st), date.fromisoformat(_d(60))
     assert g._no_return_on(day, {(_d(53), _d(57))}, [(_d(67), _d(72))], False) == {_wd(72)}
     # 同樣去回星期幾的查到過了（班表換季、當時賣完）：不跳
     assert g._no_return_on(day, {(_d(53), _d(58))}, [(_d(67), _d(72))], False) == set()
@@ -245,7 +265,7 @@ def test_a_day_that_flies_only_skips_the_returns_that_failed(st):
 def test_trips_anyone_checked_recently_are_not_repeated(st):
     legs = _legs(OKA, 60)
     st.record_api_check("scrapingant", *OKA, _d(60), _d(63), _at(days=2), parsed=False)       # 解析不到
-    o, d, dep, ret = _gaps(st, legs=legs).next_trip()
+    o, d, dep, ret = _picker(st, legs=legs).next_trip()
     assert (dep, ret) != (_d(60), _d(63))
 
 
@@ -265,7 +285,7 @@ def test_sweep_records_the_price_under_its_own_provider_and_stops_at_the_allowan
     g = _gaps(st, left=2)
     g.sweep()
     assert (g.stats["requests"], g.stats["ok"], g.stats["recorded"]) == (2, 2, 2)
-    assert "hinted" not in g.stats and g.stats["gap_days"] == len(g._days())
+    assert "hinted" not in g.stats and g.stats["gap_days"] == len(g.gaps._days())
     rows = st.conn.execute("SELECT DISTINCT source, provider FROM observations").fetchall()
     assert [tuple(r) for r in rows] == [("google", "zenrows")]
     assert st.api_usage_since(zr.PROVIDER, NOW.date().isoformat()) == 2
@@ -339,7 +359,7 @@ def test_without_a_key_it_is_never_called(tmp_path, monkeypatch):
 
 def test_a_broken_zenrows_does_not_stop_the_run(tmp_path, monkeypatch):
     monkeypatch.setenv("ZENROWS_API_KEY", "k")
-    monkeypatch.setattr(zr.GapSweeper, "next_trip", lambda s: (_ for _ in ()).throw(RuntimeError("壞了")))
+    monkeypatch.setattr(zr.GapSweeper, "sweep", lambda s: (_ for _ in ()).throw(RuntimeError("壞了")))
     summary, _ = _run(tmp_path, monkeypatch)
     assert "zenrows" not in summary and summary["recorded"] == 1
 

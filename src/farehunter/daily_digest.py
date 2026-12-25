@@ -6,7 +6,7 @@
 - **何時**：台灣時間 SEND_FROM_HOUR～SEND_UNTIL_HOUR 之間的第一輪（通常是 08:17 那輪）；那輪沒送成，
   下一輪補，過了中午就不補。每天只發一次（digest_sends 表）。
 - **發給誰**：只走 Telegram，不用 LINE、不扣任何額度。沒設 Telegram 就不發。
-- **內容**：各線近 LOOKBACK_HOURS 小時查到的最低 Google 直飛實價（住 2–10 晚、出發日至少
+- **內容**：各線近 LOOKBACK_DAYS 天查到的最低 Google 直飛實價（同一趟用最近一次的價格；住 2–10 晚、出發日至少
   MIN_LEAD_DAYS 天後），跟上週同一段時間比；低於門檻的標 ✅、排前面。另列昨天的警報數、LINE 剩餘。
 - **傳統航空**（2026-11-22 起）：另列各線傳統航空（非廉航）的最低直飛實價，照價格排；沒有傳統
   航空直飛的線（CTS、NGO）不列。
@@ -27,8 +27,9 @@ from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS
 log = logging.getLogger(__name__)
 
 SEND_FROM_HOUR, SEND_UNTIL_HOUR = 8, 12      # 台灣時間 [8, 12)
-LOOKBACK_HOURS = 48
-WEEK_AGO_DAYS = (7, 9)                      # 「上週」＝ 7～9 天前那 48 小時
+#: 巡檢隔 1.5–3 天才重查同一趟（ADR 0007），只看兩天會漏掉其實還在的最低價（原本 48 小時）
+LOOKBACK_DAYS = 4
+WEEK_AGO_DAYS = (7, 11)                     # 「上週」＝ 7～11 天前那 4 天
 MIN_LEAD_DAYS = 2
 #: 同看板 docs/index.html 的 AIRLINES（只列我們航線會出現的）；對不到就顯示代碼
 AIRLINE_NAMES = {
@@ -62,16 +63,20 @@ def _md(day: str) -> str:
 
 def _cheapest(store, origin: str, dest: str, earliest: str, since: datetime, until: datetime,
               fare_class: str = "any"):
-    """這段時間寫入的最低 Google 直飛實價 (price, depart, return, carriers)；沒有就 None。
-    fare_class：'any'（全場最低）或 'full'（傳統航空最低）。"""
+    """這段時間查到的最低 Google 直飛實價 (price, depart, return, carriers)；沒有就 None。同一趟查過好幾次
+    時用最近一次的：之後漲價了就不能再當成現在的低價。fare_class：'any'（全場最低）或 'full'（傳統航空最低）。"""
     return store.conn.execute(
-        f"""SELECT price, depart_date, return_date, carriers FROM observations
-            WHERE origin=? AND destination=? AND source='google' AND fare_class=?
-              AND stops=0 AND depart_date >= ? AND return_date IS NOT NULL AND return_date != ''
-              AND julianday(return_date) - julianday(depart_date)
-                  BETWEEN {MIN_STAY_NIGHTS} AND {MAX_STAY_NIGHTS}
-              AND julianday(observed_at) >= julianday(?) AND julianday(observed_at) < julianday(?)
-            ORDER BY price, depart_date LIMIT 1""",
+        f"""SELECT price, depart_date, return_date, carriers FROM (
+              SELECT price, depart_date, return_date, carriers,
+                     RANK() OVER (PARTITION BY depart_date, return_date
+                                  ORDER BY julianday(observed_at) DESC) AS newest
+              FROM observations
+              WHERE origin=? AND destination=? AND source='google' AND fare_class=?
+                AND stops=0 AND depart_date >= ? AND return_date IS NOT NULL AND return_date != ''
+                AND julianday(return_date) - julianday(depart_date)
+                    BETWEEN {MIN_STAY_NIGHTS} AND {MAX_STAY_NIGHTS}
+                AND julianday(observed_at) >= julianday(?) AND julianday(observed_at) < julianday(?))
+            WHERE newest = 1 ORDER BY price, depart_date LIMIT 1""",
         (origin, dest, fare_class, earliest, since.isoformat(timespec="seconds"),
          until.isoformat(timespec="seconds"))).fetchone()
 
@@ -79,7 +84,7 @@ def _cheapest(store, origin: str, dest: str, earliest: str, since: datetime, unt
 def route_lows(store, routes: list[dict], now: datetime) -> list[dict]:
     """各線的摘要列；排序：低於門檻的在前，其餘照「價格／門檻」由低到高，沒有實價的放最後。"""
     earliest = (_tw(now).date() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
-    since = now - timedelta(hours=LOOKBACK_HOURS)
+    since = now - timedelta(days=LOOKBACK_DAYS)
     w_since, w_until = now - timedelta(days=WEEK_AGO_DAYS[1]), now - timedelta(days=WEEK_AGO_DAYS[0])
     out = []
     for r in routes:
@@ -101,9 +106,9 @@ def route_lows(store, routes: list[dict], now: datetime) -> list[dict]:
 
 
 def full_lows(store, routes: list[dict], now: datetime) -> list[dict]:
-    """各線近 LOOKBACK_HOURS 小時的傳統航空最低直飛實價；沒有傳統航空資料的線不列，照價格排。"""
+    """各線近 LOOKBACK_DAYS 天的傳統航空最低直飛實價；沒有傳統航空資料的線不列，照價格排。"""
     earliest = (_tw(now).date() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
-    since = now - timedelta(hours=LOOKBACK_HOURS)
+    since = now - timedelta(days=LOOKBACK_DAYS)
     w_since, w_until = now - timedelta(days=WEEK_AGO_DAYS[1]), now - timedelta(days=WEEK_AGO_DAYS[0])
     out = []
     for r in routes:
@@ -187,10 +192,10 @@ def trip_lines(store, trips: list[dict], now: datetime) -> list[str]:
 def build(store, routes: list[dict], now: datetime, trips: list[dict] = ()) -> str:
     t = _tw(now)
     lines = [f"☀️ FareHunter 每日行情 {t.month}/{t.day:02d}（{WEEKDAYS[t.weekday()]}）",
-             f"近 {LOOKBACK_HOURS} 小時查到的最低直飛實價（Google，住 {MIN_STAY_NIGHTS}–{MAX_STAY_NIGHTS} 晚）"]
+             f"近 {LOOKBACK_DAYS} 天查到的最低直飛實價（Google，住 {MIN_STAY_NIGHTS}–{MAX_STAY_NIGHTS} 晚）"]
     for x in route_lows(store, routes, now):
         if x["price"] is None:
-            lines.append(f"{x['route']}：近 {LOOKBACK_HOURS} 小時沒有直飛實價")
+            lines.append(f"{x['route']}：近 {LOOKBACK_DAYS} 天沒有直飛實價")
             continue
         mark = "✅ " if x["threshold"] and x["price"] <= x["threshold"] else ""
         lines.append(_line(x, mark))

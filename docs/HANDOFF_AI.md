@@ -25,7 +25,7 @@ Pages 服務，SQLite（`prices.db`）存價，LINE 推播警報。
 - 航空公司官網實價：Scrape.do verify-airlines **每日**（驗證看板候選）
 - Google 實價（量最大）：Bright Data，monitor **每小時**順手查（ADR 0004）——警報發出前先驗證
   同一行程，剩下的額度巡檢各航線最便宜的行程；每月 5,000 次免費、配速用到 95%，帳本在
-  prices.db 的 `api_usage`（巡檢 24 小時內查過哪些行程記在 `api_checks`）。沒有
+  prices.db 的 `api_usage`（巡檢查過哪些行程記在 `api_checks`，多久重查見 ADR 0007）。沒有
   `BRIGHTDATA_API_KEY` 時完全不碰。
 - **直飛＝去程和回程都直飛**，每個來源都限定（ADR 0004 文末）。接新來源時要確認：很多 API 只篩去程，
   「來回最低」配的可能是轉機回程。

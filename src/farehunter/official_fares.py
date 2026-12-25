@@ -17,7 +17,9 @@ TIGERAIR_FEE = 1250
 JETSTAR_RATIO = 1.04
 #: 估價超過上限這個倍數的組合不挑：估得沒那麼準，差一點的照樣查
 CAP_SLACK = 1.15
-PER_ROUTE = 6                # 每條線每輪最多排幾個線索（冷門線巡檢取兩倍，見 chocodata_flights）
+#: 每條線最多排幾個線索（冷門線巡檢取兩倍，見 chocodata_flights）。第一次查官網前 8 便宜的日子，每 100 次
+#: 換到 18 則通知；第 9–20 名 4 則，更後面的 108 次一則都沒有（2026-12-11～24）
+PER_ROUTE = 8
 MIN_LEAD_DAYS = 2            # 太近的出發日不查（同 brightdata_flights.MIN_LEAD_DAYS）
 
 
@@ -27,6 +29,12 @@ def estimate(tigerair: dict, jetstar: dict) -> dict:
     for k, p in jetstar.items():
         out[k] = min(p * JETSTAR_RATIO, out.get(k, float("inf")))
     return out
+
+
+def total(legs: dict, origin: str, dest: str, depart: str, ret: str) -> float | None:
+    """這一趟官網去回加總的估價；哪一段沒有票價就 None。"""
+    out, back = legs.get((origin, dest, depart)), legs.get((dest, origin, ret))
+    return None if out is None or back is None else out + back
 
 
 def pairs(legs: dict, origin: str, dest: str, *, earliest: str, cap: float | None = None,

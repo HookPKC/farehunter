@@ -62,7 +62,7 @@ def test_digest_lists_each_route_cheapest_google_direct_price_with_week_trend(tm
     m30, m35 = dd._md(_d(30)), dd._md(_d(35))
     assert lines[2] == f"✅ KHH-OKA 4,798　{m30}–{m35} 台灣虎航（上週 5,215，↓8%）"
     assert lines[3].startswith("TPE-NRT 8,218") and "樂桃" in lines[3] and "上週" not in lines[3]
-    assert lines[4] == "KHH-CTS：近 48 小時沒有直飛實價"
+    assert lines[4] == "KHH-CTS：近 4 天沒有直飛實價"
     assert lines[5] == "✅ 低於門檻｜昨天警報 1 則｜LINE 本月約剩 42 則"
 
 
@@ -72,10 +72,21 @@ def test_only_recent_google_direct_round_trips_in_the_stay_range_count(tmp_path)
     _google(st, "KHH", "OKA", 30, 5, 3100, stops=1)                   # 轉機
     _google(st, "KHH", "OKA", 30, 14, 3200)                           # 住 14 晚
     _google(st, "KHH", "OKA", 1, 3, 3300)                             # 明天出發，太近
-    _google(st, "KHH", "OKA", 30, 5, 3400, hours_ago=dd.LOOKBACK_HOURS + 1)   # 太舊
+    _google(st, "KHH", "OKA", 32, 5, 3400, hours_ago=24 * dd.LOOKBACK_DAYS + 1)   # 太舊
     _google(st, "KHH", "OKA", 30, 5, 6000)
     rows = {x["route"]: x for x in dd.route_lows(st, ROUTES, NOW)}
     assert rows["KHH-OKA"]["price"] == 6000
+
+
+def test_a_trip_counts_with_its_latest_price_and_stays_visible_for_a_few_days(tmp_path):
+    """巡檢隔 1.5–3 天才重查同一趟（ADR 0007）：3 天前查到的還算現在的價；但之後查到漲價的，
+    不能再拿舊的低價當最低。"""
+    st = _store(tmp_path)
+    _google(st, "KHH", "OKA", 30, 5, 4200, hours_ago=70)
+    _google(st, "KHH", "OKA", 30, 5, 5900, hours_ago=20)               # 同一趟漲了
+    _google(st, "KHH", "OKA", 40, 5, 4900, hours_ago=80)               # 別的行程，3 天多前查到
+    rows = {x["route"]: x for x in dd.route_lows(st, ROUTES, NOW)}
+    assert (rows["KHH-OKA"]["price"], rows["KHH-OKA"]["depart"]) == (4900, _d(40))
 
 
 def test_routes_below_threshold_come_first_then_by_price_to_threshold(tmp_path):

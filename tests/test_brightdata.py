@@ -478,7 +478,7 @@ def test_freshness_survives_mixed_timestamp_formats(tmp_path):
         (DEP, RET, (NOW - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")))
     st.conn.commit()
     since = (NOW - timedelta(hours=2)).isoformat(timespec="seconds")
-    assert st.has_google_since("TPE", "NRT", DEP, RET, since)
+    assert st.trip_looks("TPE", "NRT", since)[(DEP, RET)][1] == 8000
 
 
 def test_allowance_comes_from_this_months_ledger(tmp_path):
@@ -505,7 +505,7 @@ def _day(n):
     return (NOW.date() + timedelta(days=n)).isoformat()
 
 
-def test_sweep_goes_route_by_route_cheapest_first_and_skips_fresh_ones(tmp_path):
+def test_sweep_goes_route_by_route_cheapest_first_and_skips_ones_not_due(tmp_path):
     st = _store(tmp_path)
     asked = []
 
@@ -513,24 +513,24 @@ def test_sweep_goes_route_by_route_cheapest_first_and_skips_fresh_ones(tmp_path)
         asked.append((o, d, dep))
         return _page(_label("9,999", "Jetstar"))
 
-    # TPE-NRT 30 天後那趟 2 小時前已經有 Google 實價 → 跳過（26 小時前的那趟照查）
-    for dep, hours in ((_day(30), 2), (_day(40), 26)):
+    # TPE-NRT 30 天後那趟昨天已經有 Google 實價 → 跳過（4 天前的那趟該重查了）
+    for dep, hours in ((_day(30), 24), (_day(36), 96)):
         st.conn.execute(
             "INSERT INTO observations (origin, destination, depart_date, return_date, price,"
             " currency, carriers, stops, duration, observed_at, fare_class, source, provider)"
-            " VALUES ('TPE','NRT',?,?,8000,'TWD','GK',0,'',?,'any','google','serpapi')",
+            " VALUES ('TPE','NRT',?,?,6000,'TWD','GK',0,'',?,'any','google','serpapi')",
             (dep, _offer("TPE", "NRT", dep, 1).return_date,
              (NOW - timedelta(hours=hours)).isoformat(timespec="seconds")))
     st.conn.commit()
-    cands = [_offer("TPE", "NRT", _day(30), 7000), _offer("TPE", "NRT", _day(40), 7100),
-             _offer("TPE", "NRT", _day(50), 7200), _offer("KHH", "KIX", _day(20), 9000),
+    cands = [_offer("TPE", "NRT", _day(30), 7000), _offer("TPE", "NRT", _day(36), 7100),
+             _offer("TPE", "NRT", _day(44), 7200), _offer("KHH", "KIX", _day(20), 9000),
              _offer("KHH", "KIX", _day(25), 8500),
              _offer("KHH", "KIX", _day(1), 100),            # 太近：不查
              _offer("KHH", "KIX", _day(60), 50, stops=1)]   # 轉機：不查
     v = bd.Verifier(st, NOW, allowance=3, fetcher=fetch)
     v.sweep(cands, [("TPE", "NRT"), ("KHH", "KIX")])
-    assert asked == [("TPE", "NRT", _day(40)), ("KHH", "KIX", _day(25)),
-                     ("TPE", "NRT", _day(50))]
+    assert asked == [("TPE", "NRT", _day(36)), ("KHH", "KIX", _day(25)),
+                     ("TPE", "NRT", _day(44))]
     assert v.left == 0 and v.stats["swept"] == 3
 
 
@@ -757,8 +757,9 @@ def test_a_page_without_direct_flights_says_why(tmp_path, caplog):
     assert "2 個航班、直飛 1 個" in caplog.text and "Brand New Air" in caplog.text
 
 
-def test_a_trip_without_direct_flights_is_not_rechecked_for_a_day(tmp_path):
-    """拿到頁面但沒有直飛價時 observations 不會留下東西；沒有記「查過」的話每小時都會重查。"""
+def test_a_trip_without_direct_flights_is_not_rechecked_for_a_week(tmp_path):
+    """拿到頁面但沒有直飛價時 observations 不會留下東西；沒有記「查過」的話每小時都會重查。
+    一條線太久沒查到東西會保底排一趟（sweep_plan.QUIET_DAYS），所以另外記一筆當天查到的。"""
     st = _store(tmp_path)
     asked = []
 
@@ -773,14 +774,46 @@ def test_a_trip_without_direct_flights_is_not_rechecked_for_a_day(tmp_path):
     bd.Verifier(st, NOW + timedelta(hours=1), allowance=1,
                 fetcher=connecting_only).sweep(cands, [("TPE", "NRT")])
     assert asked == [_day(30), _day(31)]                # 一小時後換下一趟，不重查
-    bd.Verifier(st, NOW + timedelta(hours=26), allowance=1,
-                fetcher=connecting_only).sweep(cands, [("TPE", "NRT")])
-    assert asked == [_day(30), _day(31), _day(30)]      # 超過 24 小時才再查
-    assert st.conn.execute("SELECT COUNT(*) FROM api_checks").fetchone()[0] == 2  # 超過 24 小時照樣留著
+    later = NOW + timedelta(days=6)
+    _obs(st, "TPE", "NRT", _day(60), later)
+    v = bd.Verifier(st, later, allowance=1, fetcher=connecting_only)
+    v.filler = _NoGaps()                                # 不用固定日期補
+    v.sweep(cands, [("TPE", "NRT")])
+    assert asked == [_day(30), _day(31)]                # 6 天後還是不重查
+    assert st.conn.execute("SELECT COUNT(*) FROM api_checks").fetchone()[0] == 2
     # 紀錄留 7 天（冷門線要記得哪些星期幾沒飛），超過的會被清掉，表不會一直長
     bd.Verifier(st, NOW + timedelta(days=8), allowance=1,
                 fetcher=connecting_only).sweep(cands, [("TPE", "NRT")])
+    assert asked[2:] == [_day(30)]
     assert [r[0] for r in st.conn.execute("SELECT depart_date FROM api_checks")] == [_day(30)]
+
+
+class _NoGaps:
+    """補缺口的替身：沒有要補的。"""
+    def next_trip(self, skip=frozenset()):
+        return None
+
+
+def test_a_failed_page_is_retried_soon_and_then_less_and_less_often(tmp_path):
+    """驗證頁跟查哪一趟無關：先查別的，3 小時後再試；一直失敗（例如 Google 根本沒有那天的資料）就越隔越久，
+    最多 7 天。中間成功過就重新算。"""
+    st = _store(tmp_path)
+    tried, page = [], [VERIFYING]
+
+    def sweep(hours):
+        v = bd.Verifier(st, NOW + timedelta(hours=hours), allowance=1,
+                        fetcher=lambda *a: tried.append(hours) or page[0])
+        v.filler = _NoGaps()
+        v.sweep([_offer("TPE", "NRT", _day(60), 7000)], [("TPE", "NRT")])
+
+    for h in range(0, 24 * 10):
+        sweep(h)
+    assert tried == [0, 3, 15, 63, 231]                       # 隔 3、12、48、168 小時
+    page[0] = _page(_label("9,000", "Jetstar"))
+    sweep(24 * 17)
+    assert tried[-1] == 24 * 17 and st.failed_pages("brightdata", "TPE", "NRT", _day(60), _day(65)) is None
+    st.record_api_check("brightdata", "TPE", "NRT", _day(60), _day(65), "2026-12-05T00:00:00+00:00", parsed=False)
+    assert st.failed_pages("brightdata", "TPE", "NRT", _day(60), _day(65))[0] == 1
 
 
 def test_a_failed_request_is_retried_next_run(tmp_path):
@@ -1114,12 +1147,13 @@ def test_runner_sweeps_cheapest_trips_after_fetching(tmp_path, monkeypatch):
                     (NOW.date() + timedelta(days=n + 5)).isoformat(),
                     9000.0 + n, "TWD", "GK", 0, "180") for n in (30, 31, 32)]
     summary, sent, alerts = _run(tmp_path, monkeypatch, fetch, offers=offers)
-    # 便宜的先查，沒有警報要驗證；快取只有 3 天，其餘用固定日期補到 ROUTE_MIN_TRIPS
+    # 沒有警報要驗證；快取只有 3 天，便宜的先查，查完就去補同期資料最少的日子，用完這輪的額度
     assert asked[:3] == [o.depart_date for o in offers]
-    assert summary["brightdata"]["swept"] == bd.ROUTE_MIN_TRIPS == len(asked)
-    assert summary["brightdata"]["recorded"] == bd.ROUTE_MIN_TRIPS
+    b = summary["brightdata"]
+    assert b["swept"] == b["allowance"] == len(asked) > 3 and len(set(asked)) == len(asked)
+    assert b["why"] == {"看板最低": 1, "快取": 2, "補缺口": len(asked) - 3}
     con = sqlite3.connect(tmp_path / "prices.db")
-    assert con.execute("SELECT SUM(requests) FROM api_usage").fetchone()[0] == bd.ROUTE_MIN_TRIPS
+    assert con.execute("SELECT SUM(requests) FROM api_usage").fetchone()[0] == len(asked)
     con.close()
 
 
@@ -1136,8 +1170,8 @@ def test_the_runner_hands_the_line_budget_to_notify(tmp_path, monkeypatch):
     assert got and isinstance(got[0].get("line_budget"), runner_mod.LineBudget)
 
 
-def test_a_thin_route_is_topped_up_with_fixed_dates(tmp_path):
-    """冷門線的快取只有幾天：補固定日期到 ROUTE_MIN_TRIPS，快取裡的日期先查；
+def test_a_thin_route_is_topped_up_with_fixed_dates_when_there_is_no_gap_filler(tmp_path):
+    """冷門線的快取只有幾天：沒有補缺口的挑選器時補固定日期到 ROUTE_MIN_TRIPS，快取裡的日期先查；
     快取日期夠多的航線不補（2026-11-11：五條高雄冷門線每天只被查 2–8 次）。"""
     st = _store(tmp_path)
     asked = []

@@ -25,10 +25,12 @@ from . import zenrows_flights as zenrows
 from . import gflights2_flights as gflights2
 from . import calendar_hints
 from . import seasonal
+from . import sweep_plan
 from . import jetstar_calendar
 from . import official_fares
 from . import tigerair_calendar
 from . import daily_digest
+from . import gap_fill
 from . import trip_watch
 from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS, Offer, stay_ok
 
@@ -243,13 +245,7 @@ def _seasonal_hit(store, route: dict, trip: tuple, r, seen_at: datetime):
     rule = seasonal.rule_from(route)
     if rule is None:
         return None
-    o, d, dep, _ = trip
-    day, window = date.fromisoformat(dep), timedelta(days=rule.window_days)
-    prices = store.recent_trip_prices(
-        o, d, (day - window).isoformat(), (day + window).isoformat(),
-        (seen_at - timedelta(days=rule.lookback_days)).isoformat(timespec="seconds"),
-        seen_at.isoformat(timespec="seconds"), MIN_STAY_NIGHTS, MAX_STAY_NIGHTS)
-    level = seasonal.threshold(prices, route["absolute_threshold"], rule)
+    level = seasonal.level(store, route, trip[2], seen_at, rule)
     if level is None or r["price"] > level.limit:
         return None
     ratio = r["price"] / level.median
@@ -693,9 +689,15 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
                 log.info("官網線索：%s", {f"{o}-{d}": len(v) for (o, d), v in official_hints.items()})
             except Exception:
                 log.exception("官網線索意外失敗，本輪略過")
+        # 多久重查、先查哪些（ADR 0007，sweep_plan）：各家巡檢共用一份，前一家查過的後一家就知道。
+        plan = sweep_plan.SweepPlan(
+            store, now, legs=legs, limits=sweep_plan.Limits(store, now, [{**defaults, **r} for r in cfg["routes"]]))
         if verifier is not None:
             verifier.hint_caps = hint_caps
             verifier.official_hints = official_hints
+            verifier.plan = plan
+            verifier.filler = gap_fill.GapPicker(store, now, route_pairs, rule=seasonal.rule_from(defaults),
+                                                 legs=legs)
 
         if verifier is not None and all_searches_failed(summary):
             # Aviasales 全部失敗的輪次會 exit 1、不 commit prices.db，這輪的帳本會消失；
@@ -703,8 +705,8 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
             log.warning("Aviasales 本輪全部失敗，跳過 Bright Data 巡檢（帳本不會被 commit）")
             summary["brightdata"] = verifier.stats
         elif verifier is not None:
-            # 抓完 Aviasales 後，剩下的 Bright Data 額度拿去查各航線最便宜、24 小時內還沒查過
-            # 的行程（ADR 0004）。放在健康檢查之前，健康報告才看得到這輪補的資料。
+            # 抓完 Aviasales 後，剩下的 Bright Data 額度拿去查該查的行程，都查完就補同期資料最少的
+            # 日子（ADR 0004、0007）。放在健康檢查之前，健康報告才看得到這輪補的資料。
             try:
                 verifier.sweep(sweep_candidates, route_pairs)
             except Exception:
@@ -724,6 +726,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
             sweeper = chocodata.ColdSweeper(store, now)
             sweeper.hint_caps = hint_caps
             sweeper.official_hints = official_hints
+            sweeper.plan = plan
             try:
                 sweeper.sweep(sweep_candidates)
             except Exception:
@@ -738,6 +741,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
                 ant = scrapingant.Sweeper(store, now)
                 ant.hint_caps = hint_caps
                 ant.official_hints = official_hints
+                ant.plan = plan
                 ant.sweep(sweep_candidates)
                 summary["scrapingant"] = ant.stats
                 log.info("ScrapingAnt 本輪：%s", ant.stats)
@@ -750,6 +754,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
             try:
                 gaps = zenrows.GapSweeper(store, now, route_pairs, rule=seasonal.rule_from(defaults),
                                           legs=legs)
+                gaps.plan = plan
                 gaps.sweep()
                 summary["zenrows"] = gaps.stats
                 log.info("ZenRows 本輪：%s", gaps.stats)

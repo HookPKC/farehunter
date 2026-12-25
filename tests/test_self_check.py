@@ -34,7 +34,7 @@ def _run(st, hours_ago, google_requests=None, notify_failures=0):
 
 
 def _page(st, o, d, hours_ago, parsed, dep="2099-04-01"):
-    st.conn.execute("INSERT OR REPLACE INTO api_checks VALUES ('brightdata',?,?,?,'2099-04-06',?,?)",
+    st.conn.execute("INSERT OR REPLACE INTO api_checks VALUES ('brightdata',?,?,?,'2099-04-06',?,?,NULL,0)",
                     (o, d, dep, _iso(hours_ago), parsed))
     st.conn.commit()
 

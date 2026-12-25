@@ -66,6 +66,12 @@ config.yaml ──> runner ──> Aviasales Data API ──> parse ──> SQLi
 資料是 `data/tw_holidays.json`（人事行政總處辦公日曆表），每年更新一次，見 RUNBOOK §3g。
 只影響看板，不影響價格判斷與通知。
 
+### 巡檢先查哪些、多久重查
+
+抓頁面的額度有限，花在最可能換到通知的行程上：先查虎航、捷星官網上最便宜的日子和接近通知門檻的行程，再補資料
+太少的日子。同一趟離通知門檻越近越常查（一天半到七天），官網一降價就馬上查；看板上每月最低的那一趟最多隔三天
+（ADR 0007）。
+
 ### 巡檢低價也發警報
 
 巡檢（Bright Data、ScrapingAnt 等）以及 SerpAPI／Scrape.do 剛查到的 Google 直飛實價，低於門檻（`absolute`）

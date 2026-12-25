@@ -290,7 +290,7 @@ source 仍是 'google'。`runner` 只在 Bright Data 之後警報仍不是 VERIF
   虎航與 Picker 線索優先、快取候選、固定日期補滿、沒飛的星期幾避開），只換 provider（'scrapingant'）、
   抓取（`/v2/general`、`browser=true`、金鑰在 header）、額度、固定日期錯開 2 天（Bright Data 0、
   ChocoData 4）。`ColdSweeper` 因此改成可由子類別換掉這幾項。
-- **24 小時內三家誰拿過這趟的頁面都不再查**（Bright Data／ChocoData／ScrapingAnt 互相看得到），
+- **24 小時內三家誰拿過這趟的頁面都不再查**（2026-12-25 起改看 ADR 0007；Bright Data／ChocoData／ScrapingAnt 互相看得到），
   沒飛的星期幾也三家共用。
 - **配速照實際剩餘點數**：每輪先查 `/v2/usage`（不扣點），留 500 點緩衝，剩下的頁數平均分到重置日；
   今天最多「(剩餘頁數＋今天已用) ÷ 含今天的剩餘天數」，每輪最多 2 頁。查不到剩餘點數時退回每天 30 頁、

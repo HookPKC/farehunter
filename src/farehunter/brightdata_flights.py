@@ -34,7 +34,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import requests
 
-from . import calendar_hints, official_fares
+from . import calendar_hints, official_fares, sweep_plan
 from .models import Offer
 from .price_state import carrier_signature
 from .travelpayouts import FULL_SERVICE
@@ -61,12 +61,15 @@ MONTHLY_FREE = 5000          # 每月 1 日（UTC）重置
 USE_FRACTION = 0.95          # 留 5% 餘裕給月底的誤差
 PER_RUN_MAX = 15             # 單輪上限：每次多半 2–15 秒、最慢等 READ_TIMEOUT_S；整輪另有 RUN_BUDGET_S
 SWEEP_DEADLINE_S = 300       # 巡檢在單輪內最多花這麼久，到了就停
-RECHECK_HOURS = 24           # 同一行程 24 小時內已有 Google 實價就不再查
+RECHECK_HOURS = 24           # 警報驗證：24 小時內替同一組航空公司查過就不再查
+#: 巡檢拿到失敗的頁面，隔幾小時再試同一趟（連續失敗會越隔越久，見 sweep_plan.SweepPlan.resting）。驗證頁跟
+#: 查哪一趟無關，等一天太久。拿得到結果的行程隔多久重查，也由 sweep_plan 決定（ADR 0007）。
+RETRY_HOURS = 3
 STAY_NIGHTS = 5              # 快取沒資料的航線，巡檢固定查 5 晚來回
 ANCHOR_STEP_DAYS = 8         # 固定日期的間隔；不是 7 的倍數，同一張清單裡星期幾各不相同
 HIT_MEMORY_DAYS = 30         # 冷門線：最近 30 天有 Google 直飛實價的星期幾優先查
 MISS_MEMORY_DAYS = 7         # 冷門線：7 天內查了卻沒有直飛的星期幾先跳過（api_checks 也留這麼久）
-#: 每條航線每天至少排這麼多趟進巡檢；快取日期不夠的用固定日期補。2026-11-11：近 24 小時
+#: 沒有補缺口的挑選器（filler）時，每條航線至少排這麼多趟；不夠的用固定日期補。2026-11-11：近 24 小時
 #: 164 次查詢裡 KHH-NRT 佔 68 次，五條高雄冷門線各只有 2–8 次、未來 180 天有新價格的日期
 #: 只有 2–7 天——巡檢只查快取裡有的日期，而冷門線的快取本來就只有幾天。同一趟 24 小時
 #: 內不重查，所以這也是冷門線每天最多用掉的次數（5 條 × 12 ≈ 60），其餘仍歸大航線。
@@ -346,6 +349,10 @@ class Verifier:
     hint_caps: dict = {}
     #: 航空公司官網線索（official_fares；(origin, dest) → [(去程日, 回程日)]），runner 設定；只取前 PER_ROUTE 個
     official_hints: dict = {}
+    #: 多久重查、先查哪些（sweep_plan.SweepPlan），runner 設定；沒設就用沒有門檻、沒有官網票價的預設
+    plan = None
+    #: 該查的都查完之後，補同期資料最少的日子（gap_fill.GapPicker），runner 設定；沒設就用固定日期
+    filler = None
     label = "Bright Data"
     #: 警報驗證拿到解析不到航班的頁面時，同一輪再查幾次（見 verify_alert）。google-flights2 是
     #: JSON API，空結果就是沒有，子類別設 0。
@@ -365,7 +372,7 @@ class Verifier:
         # alert_retries：警報驗證拿到解析不到的頁面、同一輪再查的次數（含在 requests 裡）
         self.stats = {"allowance": self.left, "requests": 0, "ok": 0, "recorded": 0,
                       "no_direct": 0, "alerts_checked": 0, "alert_retries": 0, "swept": 0,
-                      "errors": 0, "timeouts": 0, "ok_over_60s": 0, "slowest_s": 0}
+                      "errors": 0, "timeouts": 0, "ok_over_60s": 0, "slowest_s": 0, "why": {}}
         self.spent_s = 0.0        # 這輪 check() 花掉的秒數（含失敗、解析與寫入），對照 RUN_BUDGET_S
 
     def _allowance(self) -> int:
@@ -407,7 +414,8 @@ class Verifier:
             # 拿到頁面就記「查過」：就算沒有可寫入的直飛價，24 小時內巡檢也不再查這趟
             self.store.record_api_check(self.provider, origin, dest, depart, ret, stamp,
                                         parsed=itineraries is not None,
-                                        want=carrier_signature(want_carriers))
+                                        want=carrier_signature(want_carriers),
+                                        official=self.plan and self.plan.official(origin, dest, depart, ret))
             if itineraries is None:
                 # 頁面拿到了卻看不出有沒有航班：Google 的驗證頁、同意頁或改版，要看得見；
                 # log 附上頁面標題與大小，分得出是哪一種（2026-12-13 起）
@@ -441,6 +449,8 @@ class Verifier:
             log.exception("%s %s→%s %s/%s 意外失敗", self.label, origin, dest, depart, ret)
             return None
         finally:
+            if self.plan:
+                self.plan.forget(origin, dest)
             elapsed = self.clock() - started
             self.spent_s += elapsed
             self.stats["ok"] += ok
@@ -519,65 +529,56 @@ class Verifier:
             self.store.api_miss_trips(self.provider, origin, dest, self._ago(days=MISS_MEMORY_DAYS)))
 
     def sweep(self, candidates: list[Offer], routes: list[tuple[str, str]]) -> None:
-        """把剩下的額度花在「各航線最便宜、24 小時內沒查過」的行程上。
+        """把剩下的額度花在該查的行程上：先查哪些、隔多久重查由 sweep_plan 決定（ADR 0007）。
 
-        「查過」＝任何供應商寫過 Google 實價，或 Bright Data 拿過這趟的頁面（沒有直飛價時
-        不會留下觀測，見 api_checks）。航線輪流取（每條先拿最便宜的），起點每小時換一條：
-        額度比航線數少時（11 月每輪約 7 次、8 條線），排在後面的航線才不會整個月輪不到。
-        快取日期不到 ROUTE_MIN_TRIPS 趟的航線（高雄的冷門線）用固定日期補滿，排在快取
-        日期之後，讓它每天也有一批 Google 實價。
+        航線輪流取（每條先拿排最前面的），起點每小時換一條：額度比航線數少時（每輪約 6 次、8 條線），
+        排在後面的航線才不會整個月輪不到。每條線該查的都查完還有額度，就補同期資料最少的日子（filler）；
+        沒設 filler 時，不到 ROUTE_MIN_TRIPS 趟的航線用固定日期補滿。
         """
         if not self._can_send():
             return
-        since = self._since()
+        self.plan = self.plan or sweep_plan.SweepPlan(self.store, self.now)
         self.store.prune_api_checks(self.provider, self._ago(days=MISS_MEMORY_DAYS))
         earliest = (self.now.date() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
-        queues: dict[tuple[str, str], list[tuple[str, str, str | None]]] = {r: [] for r in routes}
+        cached: dict[tuple[str, str], list[tuple[str, str, str | None, float]]] = {r: [] for r in routes}
         seen = set()
         for c in sorted(candidates, key=lambda o: o.price):
             key = (c.origin, c.destination, c.depart_date, c.return_date)
             if (not c.return_date or c.stops != 0 or c.depart_date < earliest
-                    or key in seen or (c.origin, c.destination) not in queues):
+                    or key in seen or (c.origin, c.destination) not in cached):
                 continue
             seen.add(key)
-            queues[(c.origin, c.destination)].append((c.depart_date, c.return_date, c.carriers))
-        for (o, d), q in queues.items():
-            # Picker 線索（calendar_hints）：Google 日曆顯示便宜的日子排最前面。線索價含轉機、
-            # 不寫入；這裡只決定先查哪幾天，查到直飛實價才會留下觀測。
-            known = None
+            cached[(c.origin, c.destination)].append((c.depart_date, c.return_date, c.carriers, c.price))
+        queues: dict[tuple[str, str], list[tuple[str, str, str | None]]] = {}
+        for (o, d), from_cache in cached.items():
+            # 線索只決定先查哪天、價格不寫入：官網（official_fares，虎航＋捷星）只算直飛，比較準；
+            # Picker（calendar_hints，Google 日曆）含轉機，最近查過沒有直飛的星期幾不挑。
+            known, picker = None, []
             if (o, d) in calendar_hints.ROUTES:
                 known = self.weekday_outcomes(o, d)
-                have = {(dep, ret) for dep, ret, _ in q}
-                hinted = [(dep, ret, None) for dep, ret in calendar_hints.pick(
-                    self.store, self.now, o, d, avoid=known.avoid, cap=self.hint_caps.get((o, d)))
-                    if (dep, ret) not in have]
-                q[:0] = hinted
-                self.stats["hinted"] = self.stats.get("hinted", 0) + len(hinted)
-            # 官網線索（official_fares，虎航＋捷星）：去回加總最便宜的日子排最最前面。只算直飛，
-            # 比含轉機的 Picker 線索準；同樣只決定先查哪天、價格不寫入。
-            n = official_fares.put_first(
-                q, self.official_hints.get((o, d), ())[:official_fares.PER_ROUTE])
-            if n:
-                self.stats["official_hinted"] = self.stats.get("official_hinted", 0) + n
-            need = ROUTE_MIN_TRIPS - len(q)
+                picker = calendar_hints.pick(self.store, self.now, o, d, avoid=known.avoid,
+                                             cap=self.hint_caps.get((o, d)))
+                self.stats["hinted"] = self.stats.get("hinted", 0) + len(picker)
+            official = self.official_hints.get((o, d), ())[:official_fares.PER_ROUTE]
+            if official:
+                self.stats["official_hinted"] = self.stats.get("official_hinted", 0) + len(official)
+            q = queues[(o, d)] = self.plan.queue(o, d, from_cache, official=official, picker=picker)
+            need = 0 if self.filler else ROUTE_MIN_TRIPS - len(q)
             if need > 0:
                 known = known or self.weekday_outcomes(o, d)
                 have = {(dep, ret) for dep, ret, _ in q}
                 q.extend((dep, ret, None) for dep, ret in
                          anchor_trips(self.now, need, prefer=known.prefer, avoid=known.avoid)
-                         if (dep, ret) not in have)
+                         if (dep, ret) not in have and self.plan.due(o, d, dep, ret))
         order = list(queues)
         if order:
             k = int(self.now.timestamp() // 3600) % len(order)
             order = order[k:] + order[:k]
 
-        dead_since = self._ago(days=MISS_MEMORY_DAYS)
-
-        def fresh(o, d, dep, ret):
-            # 兩家都解析不到的行程（頁面上本來就沒有航班可列，例如班表還沒開）7 天內不再查（store.dead_trip）
-            return (self.store.has_google_since(o, d, dep, ret, since)
-                    or self.store.api_checked_since(self.provider, o, d, dep, ret, since)
-                    or self.store.dead_trip(o, d, dep, ret, dead_since))
+        def look_up(o, d, dep, ret, carriers, why):
+            self.check(o, d, dep, ret, carriers)
+            self.stats["swept"] += 1
+            self.stats["why"][why] = self.stats["why"].get(why, 0) + 1
 
         deadline = self.clock() + SWEEP_DEADLINE_S
         while self._can_send() and self.clock() < deadline and any(queues.values()):
@@ -585,14 +586,20 @@ class Verifier:
                 q = queues[(o, d)]
                 while q:
                     dep, ret, carriers = q.pop(0)
-                    if not fresh(o, d, dep, ret):
+                    if not self.plan.resting(self.provider, o, d, dep, ret, RETRY_HOURS):
                         break
                 else:
                     continue
-                self.check(o, d, dep, ret, carriers)
-                self.stats["swept"] += 1
+                look_up(o, d, dep, ret, carriers, self.plan.why.get((o, d, dep, ret), "固定日期"))
                 if not self._can_send() or self.clock() >= deadline:
                     break
+        tried: set = set()
+        while self.filler and self._can_send() and self.clock() < deadline:
+            trip = self.filler.next_trip(tried)
+            if trip is None:
+                break
+            tried.add(trip)
+            look_up(*trip, None, "補缺口")
 
 
 def weekday_results(hits, misses) -> WeekdayOutcomes:
