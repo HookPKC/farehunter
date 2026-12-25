@@ -11,7 +11,7 @@ from urllib.parse import quote
 import requests
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from farehunter import brightdata_flights as bd     # noqa: E402
+from farehunter import brightdata_flights as bd, google_links     # noqa: E402
 
 KEY = os.environ["ZENROWS_API_KEY"]
 OUT = Path("shots")
@@ -26,11 +26,11 @@ def old(o, d, a, b):
 
 
 def new(o, d, a, b):
-    return f"https://www.google.com/travel/flights?tfs={bd._tfs(o, d, a, b)}"
+    return f"https://www.google.com/travel/flights?tfs={google_links.nonstop_tfs(o, d, a, b)}"
 
 
 def new_search(o, d, a, b):
-    return f"https://www.google.com/travel/flights/search?tfs={bd._tfs(o, d, a, b)}"
+    return f"https://www.google.com/travel/flights/search?tfs={google_links.nonstop_tfs(o, d, a, b)}"
 
 
 LOCAL = "&hl=zh-TW&curr=TWD"
@@ -91,14 +91,24 @@ def shot(name, url, mobile):
     return f"  截圖 {name} 失敗：{note}"
 
 
+import base64
+import io
+
+from PIL import Image
+
 jobs = []
-with ThreadPoolExecutor(3) as ex:                  # 免費方案同時最多 5 個請求，monitor 也會用到
-    for name, url, mobile in (("1_old_mobile", old(*TRIPS[0]) + LOCAL, True), ("2_new_mobile", new(*TRIPS[0]) + LOCAL, True),
-                              ("3_search_mobile", new_search(*TRIPS[0]) + LOCAL, True), ("4_search_desktop", new_search(*TRIPS[0]) + LOCAL, False),
-                              ("5_nofly_mobile", new_search(*NOFLY) + LOCAL, True), ("6_search_mobile_plain", new_search(*TRIPS[2]), True)):
+with ThreadPoolExecutor(2) as ex:                  # 免費方案同時最多 5 個請求，monitor 也會用到
+    for name, url, mobile in (("1_old_mobile", old(*TRIPS[0]) + LOCAL, True), ("3_search_mobile", new_search(*TRIPS[0]) + LOCAL, True),
+                              ("4_search_desktop", new_search(*TRIPS[0]) + LOCAL, False), ("5_nofly_mobile", new_search(*NOFLY) + LOCAL, True)):
         jobs.append(ex.submit(shot, name, url, mobile))
-    jobs.append(ex.submit(text, "舊 q=", old(*TRIPS[2]), TRIPS[2]))
-    jobs.append(ex.submit(text, "新 /search（不指定語言幣別）", new_search(*TRIPS[1]), TRIPS[1]))
-    jobs.append(ex.submit(text, "沒班次的日子（新）", new_search(*NOFLY) + LOCAL, NOFLY))
     for j in jobs:
         print(j.result(), flush=True)
+for f in sorted(OUT.glob("*.png")):                # 只有 Google 的公開頁面；縮成 JPEG 印在紀錄裡
+    im = Image.open(f).convert("RGB")
+    im.thumbnail((900, 1400))
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=62)
+    data = base64.b64encode(b.getvalue()).decode()
+    print(f"IMGHEAD|{f.stem}|{im.size}|{len(data)}")
+    for k in range(0, len(data), 4000):
+        print(f"IMG|{f.stem}|{k // 4000}|{data[k:k + 4000]}")
