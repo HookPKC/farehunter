@@ -84,7 +84,7 @@ def shot(name, url, mobile):
             note = type(e).__name__
             continue
         kind = r.headers.get("content-type", "")
-        if r.status_code == 200 and len(r.content) > 20000 and "image" in kind:
+        if r.status_code == 200 and r.content[:4] in (b"\x89PNG", b"\xff\xd8\xff\xe0"):
             (OUT / f"{name}.png").write_bytes(r.content)
             return f"  截圖 {name}：{len(r.content):,} bytes，花 {r.headers.get('X-Request-Cost')} 點"
         note = f"HTTP {r.status_code} {kind} {len(r.content):,} bytes " + re.sub(r"[^\x20-\x7e]", "", r.text[:160]).replace(KEY, "***")
@@ -92,14 +92,13 @@ def shot(name, url, mobile):
 
 
 jobs = []
-with ThreadPoolExecutor(6) as ex:
-    for t in TRIPS:
-        for name, f, loc in (("舊 q=", old, ""), ("新 /flights", new, ""), ("新 /flights 中文台幣", new, LOCAL), ("新 /search 中文台幣", new_search, LOCAL)):
-            jobs.append(ex.submit(text, name, f(*t) + loc, t))
-    jobs.append(ex.submit(text, "沒班次的日子（新）", new_search(*NOFLY) + LOCAL, NOFLY))
-    for name, url, mobile in (("1_old_mobile", old(*TRIPS[0]), True), ("2_new_mobile", new(*TRIPS[0]) + LOCAL, True),
+with ThreadPoolExecutor(3) as ex:                  # 免費方案同時最多 5 個請求，monitor 也會用到
+    for name, url, mobile in (("1_old_mobile", old(*TRIPS[0]) + LOCAL, True), ("2_new_mobile", new(*TRIPS[0]) + LOCAL, True),
                               ("3_search_mobile", new_search(*TRIPS[0]) + LOCAL, True), ("4_search_desktop", new_search(*TRIPS[0]) + LOCAL, False),
-                              ("5_nofly_mobile", new_search(*NOFLY) + LOCAL, True)):
+                              ("5_nofly_mobile", new_search(*NOFLY) + LOCAL, True), ("6_search_mobile_plain", new_search(*TRIPS[2]), True)):
         jobs.append(ex.submit(shot, name, url, mobile))
+    jobs.append(ex.submit(text, "舊 q=", old(*TRIPS[2]), TRIPS[2]))
+    jobs.append(ex.submit(text, "新 /search（不指定語言幣別）", new_search(*TRIPS[1]), TRIPS[1]))
+    jobs.append(ex.submit(text, "沒班次的日子（新）", new_search(*NOFLY) + LOCAL, NOFLY))
     for j in jobs:
         print(j.result(), flush=True)
