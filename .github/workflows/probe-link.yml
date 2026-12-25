@@ -1,5 +1,5 @@
 name: Probe link（一次性）
-# 一次性：手機模擬打開新的 Google 連結並截圖。只在工作分支執行，唯讀，不用金鑰，做完就刪。
+# 一次性：台灣住宅 IP＋iPhone 標頭打開新舊 Google 連結。只在工作分支執行，唯讀，做完就刪。
 on:
   push:
     branches: ["claude/funny-thompson-pu3xyg"]
@@ -9,11 +9,13 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install -q -r requirements.txt pillow playwright && playwright install --with-deps webkit chromium >/dev/null 2>&1; sudo apt-get install -y -qq fonts-noto-cjk >/dev/null 2>&1
-      - run: python scripts/probe_link.py
+      - run: pip install -q -r requirements.txt pillow
+      - env:
+          ZENROWS_API_KEY: ${{ secrets.ZENROWS_API_KEY }}
+        run: python scripts/probe_link.py
