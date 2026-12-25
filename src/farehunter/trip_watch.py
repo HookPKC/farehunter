@@ -22,9 +22,9 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, timedelta
-from urllib.parse import quote
 
 from . import brightdata_flights as bd
+from .google_links import booking_url
 from .notify import TW, quiet_hours, send_telegram
 
 log = logging.getLogger(__name__)
@@ -52,11 +52,6 @@ def trips(cfg: dict) -> list[dict]:
 def _md(d: str) -> str:
     x = date.fromisoformat(d)
     return f"{x.month}/{x.day}（{WEEKDAYS[x.weekday()]}）"
-
-
-def _link(t: dict) -> str:
-    q = f"Flights from {t['origin']} to {t['destination']} on {t['depart']} through {t['return']}"
-    return "https://www.google.com/travel/flights?q=" + quote(q)
 
 
 def _title(t: dict) -> str:
@@ -93,7 +88,7 @@ def message(t: dict, price: float | None, carriers: str | None, last: float | No
                     f"（+{(price / last - 1) * 100:.0f}%），便宜的座位可能賣完了")
         else:
             return None
-    return f"{head}\n{body}\n查詢於 {stamp} 台灣時間\n立即比價: {_link(t)}"
+    return f"{head}\n{body}\n查詢於 {stamp} 台灣時間\n立即比價: {booking_url(t['origin'], t['destination'], t['depart'], t['return'])}"
 
 
 def run(store, cfg: dict, now: datetime, *, fetcher=None, sender=None) -> dict:

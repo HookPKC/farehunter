@@ -510,17 +510,21 @@ const cheapDate = ds => {
                                                              : ds.slice(2, 4) + "/" + md;
 };
 
+// ==== GFLINK-JS BEGIN（跟 src/farehunter/google_links.py 同樣編碼，測試逐字比對）====
+// Google Flights 深連結（2026-12-25 使用者同意，從 q= 改成 tfs=）：只列「去程和回程都直飛」的航班，
+// 點進去看到的最低價跟看板是同一種價格。不要改回往 q= 加自然語言：曾加過 "for 1 adult economy class"，
+// Google 連目的地和日期都認不得。沒有回程日的（很舊的單程資料）沒辦法限定來回直飛，照舊用 q=。
 function gfLink(o,d,dep,ret){
-  // Google Flights 深連結備註（勿刪）：
-  // 1) `q=` 為自然語言查詢——可用但脆弱，Google 可能只解析部分條件。
-  // 2) 曾嘗試附加 "for 1 adult economy class"（P1-1），實測造成落地頁解析退化
-  //    （目的地與日期落空），已回退。
-  // 3) 未來若要精準控制旅客數/艙等，必須另開任務研究結構化參數（如 tfs=），
-  //    不要再直接往 `q=` 加自然語言。
-  let q = `Flights from ${o} to ${d} on ${dep}`;
-  if(ret) q += ` through ${ret}`;
-  return "https://www.google.com/travel/flights?q=" + encodeURIComponent(q);
+  if(!ret) return "https://www.google.com/travel/flights?q=" + encodeURIComponent(`Flights from ${o} to ${d} on ${dep}`);
+  const leg = (a,b,day) => {                               // 一段航程：日期、最多轉機 0 次、出發機場、抵達機場
+    const x = "\x12\x0a" + day + "\x28\x00\x6a\x07\x08\x01\x12\x03" + a + "\x72\x07\x08\x01\x12\x03" + b;
+    return "\x1a" + String.fromCharCode(x.length) + x;
+  };
+  const raw = "\x08\x1c\x10\x02" + leg(o,d,dep) + leg(d,o,ret) + "\x40\x01\x48\x01\x70\x01\x98\x01\x01";   // 1 位成人、經濟艙、來回
+  const tfs = btoa(raw).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  return "https://www.google.com/travel/flights/search?tfs=" + tfs + "&hl=zh-TW&curr=TWD";
 }
+// ==== GFLINK-JS END ====
 
 // 全年每月最低：一眼看出哪個月份最便宜（規劃用）
 function monthlyStrip(r){

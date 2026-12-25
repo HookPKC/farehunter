@@ -6,7 +6,7 @@
 
 1. 部署驗收看 deploy run 的 `head_sha == main HEAD` ＋ deployment 環境 SHA；不看 success、不看 repo 檔案。
 2. push 後等 ≥30 秒才 dispatch deploy（或等 workflow_run 自動觸發）。
-3. `gfLink` 的 `q=` 凍結；要控旅客/艙等 → 另開 `tfs=` 研究任務。
+3. 深連結用 `tfs=`（只列去回都直飛）；不往 `q=` 加自然語言，要控旅客/艙等先提案、改完真機點一次。
 4. google 觀測價＝精確數字；快取/估價＝「約 NT$X」百位化。全站含通知，無例外。
 5. 同一數值只有一個計算點；用共用常數，不複製邏輯。
 6. 續作第一步：`git status` + `git diff`。
@@ -26,7 +26,7 @@
 
 ## 5 個高風險區（未授權不碰）
 
-1. `gfLink` / Google 深連結（實測過會解析退化）
+1. `gfLink` / `google_links.py` 深連結（不往 `q=` 加自然語言；改了要真機點一次）
 2. 價格語意文案體系（六處對齊：Hero/日期籤/月度/推薦/次要籤/通知）
 3. `export_web` latest 查詢 ↔ `intelligence._SELECT`（相同視窗＋去重才保證 Hero==cheapest）
 4. 通知模板（3 處測試鎖定；全是快取價）

@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import farehunter.runner as runner_mod
+from farehunter.google_links import booking_url
 from farehunter.storage import Store
 
 FIXTURE = json.loads(
@@ -46,9 +47,9 @@ def test_full_pipeline(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert out.count("疑似低價") == 1
     assert "約 8,500 TWD" in out          # 快取來源 → 約值百位化
-    assert "google.com/travel/flights" in out  # 統一 Google 比價連結（帶回程日）
+    # 統一的 Google 比價連結（去回日期、只列去回都直飛）
+    assert booking_url("TPE", "NRT", "2099-09-18", "2099-09-23") in out
     assert "非即時報價" in out                 # 免責聲明
-    assert "through%202099-09-23" in out
 
     store = Store(str(db))
     by_date = store.route_stats_by_date("TPE", "NRT")

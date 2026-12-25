@@ -33,6 +33,7 @@ import sys
 from datetime import date as _date, datetime, timedelta, timezone
 
 from .cheap_days import DEFAULT_DATA_PATH
+from .google_links import booking_url
 from .notify import (WEEKDAYS, send_line, send_telegram, channels_configured,
                      LineBudget, quiet_hours,
                      _tw_stamp)
@@ -122,10 +123,8 @@ def notifiable(items: list[dict], *, now: datetime,
 def format_cheap_day(it: dict) -> str:
     """LINE／Telegram 文案。價格一律精確——能走到這裡的都是實價。
 
-    比價連結沿用 notify.format_alert 完全相同的 q= 組法。**不要動那個參數**，
-    專案實測過改了會讓 Google 的解析退化（已凍結，見 HANDOFF_AI §2）。
+    比價連結跟 notify.format_alert 同一個函式（google_links.booking_url）。
     """
-    from urllib.parse import quote
     o, d = it["origin"], it["destination"]
     dep_s = it["depart_date"]
     ret_s = it.get("return_date")
@@ -133,10 +132,7 @@ def format_cheap_day(it: dict) -> str:
     day = f"{dep_s} 週{WEEKDAYS[dep.weekday()]}"
     if ret_s:
         day += f" ↩ {ret_s}（{(_date.fromisoformat(ret_s) - dep).days} 天來回）"
-    q = f"Flights from {o} to {d} on {dep_s}"
-    if ret_s:
-        q += f" through {ret_s}"
-    booking = "https://www.google.com/travel/flights?q=" + quote(q)
+    booking = booking_url(o, d, dep_s, ret_s)
     who = it.get("carriers") or "多家航空（點入查看）"
     disc = float(it.get("discount_pct") or 0.0)
     med = float(it.get("neighbour_median") or 0.0)
