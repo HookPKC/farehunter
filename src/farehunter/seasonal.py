@@ -13,12 +13,15 @@
   （使用者：不用特別找連假，越便宜越好）。
 固定門檻仍然有效：低於它照舊通知；這裡只補「高於固定門檻、但以同期來說便宜」的那一段。
 
-只給 runner._sweep_alerts 用：比的是 Google 直飛實價，不是快取價。純函式，查詢在 storage。
+runner._sweep_alerts 拿它發通知，sweep_plan 拿它決定哪幾趟接近門檻、該常查。比的是 Google 直飛實價，不是快取價。
 """
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, fields
+from datetime import date, datetime, timedelta
+
+from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS
 
 log = logging.getLogger(__name__)
 
@@ -75,3 +78,23 @@ def threshold(prices: list[float], base: float, rule: Rule) -> Threshold | None:
     if limit <= base:
         return None
     return Threshold(limit=limit, median=median, samples=n)
+
+
+def season(dep: str, rule: Rule) -> tuple[str, str]:
+    """出發日 dep 的「同期」：前後 window_days 天（含頭尾）。"""
+    day, window = date.fromisoformat(dep), timedelta(days=rule.window_days)
+    return (day - window).isoformat(), (day + window).isoformat()
+
+
+def recent(store, route: dict, seen_at: datetime, rule: Rule, first: str, last: str) -> list[tuple[str, float]]:
+    """seen_at 之前 lookback_days 天查到、出發日在 [first, last] 的各趟最新實價 [(出發日, 價格)]。"""
+    return store.recent_trips(
+        route["origin"], route["destination"], first, last,
+        (seen_at - timedelta(days=rule.lookback_days)).isoformat(timespec="seconds"),
+        seen_at.isoformat(timespec="seconds"), MIN_STAY_NIGHTS, MAX_STAY_NIGHTS)
+
+
+def level(store, route: dict, dep: str, seen_at: datetime, rule: Rule) -> Threshold | None:
+    """出發日 dep 在 seen_at 當下的同期低價門檻（不含 seen_at 那一刻查到的價格）。route＝航線設定。"""
+    prices = [p for _, p in recent(store, route, seen_at, rule, *season(dep, rule))]
+    return threshold(prices, route["absolute_threshold"], rule)

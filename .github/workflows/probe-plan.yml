@@ -1,0 +1,22 @@
+name: Probe plan（一次性）
+# 一次性：用正式資料庫副本跑一輪新的巡檢排程。只在工作分支執行，不 commit 資料，做完就刪。
+on:
+  push:
+    branches: ["claude/funny-thompson-pu3xyg"]
+    paths: [".github/workflows/probe-plan.yml", "scripts/probe_plan.py"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - env:
+          BRIGHTDATA_API_KEY: ${{ secrets.BRIGHTDATA_API_KEY }}
+          BRIGHTDATA_ZONE: ${{ secrets.BRIGHTDATA_ZONE }}
+        run: python scripts/probe_plan.py

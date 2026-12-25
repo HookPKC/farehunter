@@ -39,7 +39,7 @@ from .brightdata_flights import (MIN_LEAD_DAYS, RECHECK_HOURS, HIT_MEMORY_DAYS,
                                  MISS_MEMORY_DAYS, anchor_trips, page_hint, read_page, search_url,
                                  select, weekday_results)
 from .brightdata_flights import PROVIDER as BRIGHTDATA
-from . import calendar_hints, official_fares
+from . import calendar_hints, official_fares, sweep_plan
 
 log = logging.getLogger(__name__)
 
@@ -139,7 +139,7 @@ def allowance(store, now: datetime) -> int:
 
 
 class ColdSweeper:
-    """一輪 monitor 的 ChocoData 用量：只查冷門線、24 小時內沒有 Google 實價的行程。
+    """一輪 monitor 的 ChocoData 用量：只查冷門線，先查哪些、多久重查跟 Bright Data 一樣（sweep_plan）。
 
     ScrapingAnt（scrapingant_flights.Sweeper）沿用整套流程，只換 provider／抓取／額度／固定日期的錯開。
     """
@@ -163,6 +163,7 @@ class ColdSweeper:
         self.clock = clock
         self.hint_caps: dict = {}     # 同 brightdata_flights.Verifier.hint_caps
         self.official_hints: dict = {}    # 同 brightdata_flights.Verifier.official_hints（這裡取兩倍）
+        self.plan = sweep_plan.SweepPlan(store, now)      # 同 brightdata_flights.Verifier.plan
         self.stats = {"allowance": self.left, "requests": 0, "ok": 0, "recorded": 0,
                       "no_direct": 0, "errors": 0, "exhausted": False, "hinted": 0,
                       "official_hinted": 0}
@@ -178,18 +179,11 @@ class ColdSweeper:
     def _ago(self, **delta) -> str:
         return (self.now - timedelta(**delta)).isoformat(timespec="seconds")
 
-    def _fresh(self, o: str, d: str, dep: str, ret: str, since: str) -> bool:
-        """24 小時內已有 Google 實價，或 Bright Data／ChocoData／ScrapingAnt 拿過這趟的頁面。
-
-        別家只算**解析得到航班**的頁面：2026-11-22 ScrapingAnt 31 頁有 14 頁解析不到（Google 給了別的
-        版面），原本那幾趟會連帶讓 ChocoData 24 小時內不查。自己解析不到的照樣算查過（同一家重試多半
-        還是一樣，留給別家）。但**兩家都解析不到**（而且沒有一家解析到）的行程 7 天內誰都不再查：
-        2026-11-24 遠期日子（2027 年 9–10 月）三家輪流各查一次、全部解析不到，一天半浪費約 16 頁。"""
-        return (self.store.has_google_since(o, d, dep, ret, since)
-                or any(self.store.api_checked_since(p, o, d, dep, ret, since,
-                                                    parsed_only=p != self.provider)
-                       for p in self.checkers)
-                or self.store.dead_trip(o, d, dep, ret, self._ago(days=MISS_MEMORY_DAYS)))
+    def _fresh(self, o: str, d: str, dep: str, ret: str) -> bool:
+        """不必查：還沒到重查的時候（sweep_plan.due，不分哪一家查的），或自己最近拿到失敗的頁面（resting：
+        隔 RECHECK_HOURS 再試，連續失敗越隔越久；機房 IP 同一趟多半還是一樣，先留給別家）。別家的失敗頁不算。"""
+        return (not self.plan.due(o, d, dep, ret)
+                or self.plan.resting(self.provider, o, d, dep, ret, RECHECK_HOURS))
 
     def _weekdays(self, o: str, d: str) -> tuple[frozenset, frozenset]:
         """(有直飛的星期幾, 最近落空的星期幾)，以最近一次為準；落空看 checkers 每一家。"""
@@ -201,30 +195,28 @@ class ColdSweeper:
     def queues(self, candidates) -> dict[tuple[str, str], list[tuple[str, str, str | None]]]:
         """各冷門線的候選：先放本輪快取裡最便宜的直飛來回，再用固定日期補到 TRIPS_PER_ROUTE。"""
         earliest = (self.now.date() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
-        out: dict[tuple[str, str], list[tuple[str, str, str | None]]] = {r: [] for r in COLD_ROUTES}
+        cached: dict[tuple[str, str], list[tuple[str, str, str | None, float]]] = {r: [] for r in COLD_ROUTES}
         seen = set()
         for c in sorted(candidates, key=lambda o: o.price):
             r = (c.origin, c.destination)
             key = (*r, c.depart_date, c.return_date)
-            if (r not in out or not c.return_date or c.stops != 0
+            if (r not in cached or not c.return_date or c.stops != 0
                     or c.depart_date < earliest or key in seen):
                 continue
             seen.add(key)
-            out[r].append((c.depart_date, c.return_date, c.carriers))
-        for (o, d), q in out.items():
+            cached[r].append((c.depart_date, c.return_date, c.carriers, c.price))
+        out: dict[tuple[str, str], list[tuple[str, str, str | None]]] = {}
+        for (o, d), from_cache in cached.items():
             prefer, avoid = self._weekdays(o, d)
+            # 線索取得比 Bright Data 多一倍：前幾名它這輪多半查過了，這裡會跳過、往下查其餘的
+            picker = []
             if (o, d) in calendar_hints.ROUTES:
-                # Picker 線索排最前面（見 calendar_hints）。取得比 Bright Data 多：前幾名它查過後，
-                # 這裡會因為「24 小時內查過」跳過，往下查其餘的。
-                have = {(dep, ret) for dep, ret, _ in q}
-                hinted = [(dep, ret, None) for dep, ret in calendar_hints.pick(
-                    self.store, self.now, o, d, avoid=avoid, cap=self.hint_caps.get((o, d)),
-                    limit=2 * calendar_hints.PER_ROUTE) if (dep, ret) not in have]
-                q[:0] = hinted
-                self.stats["hinted"] += len(hinted)
-            # 官網線索排最最前面（見 official_fares；取兩倍，理由同 Picker）
-            self.stats["official_hinted"] += official_fares.put_first(
-                q, self.official_hints.get((o, d), ())[:2 * official_fares.PER_ROUTE])
+                picker = calendar_hints.pick(self.store, self.now, o, d, avoid=avoid,
+                                             cap=self.hint_caps.get((o, d)), limit=2 * calendar_hints.PER_ROUTE)
+                self.stats["hinted"] += len(picker)
+            official = self.official_hints.get((o, d), ())[:2 * official_fares.PER_ROUTE]
+            self.stats["official_hinted"] += len(official)
+            q = out[(o, d)] = self.plan.queue(o, d, from_cache, official=official, picker=picker)
             need = TRIPS_PER_ROUTE - len(q)
             if need > 0:
                 have = {(dep, ret) for dep, ret, _ in q}
@@ -238,7 +230,6 @@ class ColdSweeper:
         if self.left <= 0:
             return
         self.store.prune_api_checks(self.provider, self._ago(days=MISS_MEMORY_DAYS))
-        since = self._ago(hours=RECHECK_HOURS)
         queues = self.queues(candidates)
         order = list(queues)
         k = int(self.now.timestamp() // 3600) % len(order)
@@ -248,7 +239,7 @@ class ColdSweeper:
                 q = queues[(o, d)]
                 while q:
                     dep, ret, carriers = q.pop(0)
-                    if not self._fresh(o, d, dep, ret, since):
+                    if not self._fresh(o, d, dep, ret):
                         break
                 else:
                     continue
@@ -267,7 +258,8 @@ class ColdSweeper:
             self._credits_back()
             itineraries = read_page(page)
             self.store.record_api_check(self.provider, o, d, dep, ret, stamp,
-                                        parsed=itineraries is not None)
+                                        parsed=itineraries is not None,
+                                        official=self.plan.official(o, d, dep, ret))
             if itineraries is None:
                 raise ChocoDataError(f"page fetched but no itineraries parsed（{page_hint(page)}）")
             ok = True
@@ -292,6 +284,7 @@ class ColdSweeper:
             # 不用 log.exception：traceback 裡的區域變數不會印，但保守起見只記類型
             log.warning("%s %s→%s %s/%s 意外失敗：%s", self.label, o, d, dep, ret, type(exc).__name__)
         finally:
+            self.plan.forget(o, d)
             self.stats["ok"] += ok
             self.store.record_api_usage(self.provider, self.now.date().isoformat(), ok=ok,
                                         seconds=self.clock() - started)

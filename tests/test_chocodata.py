@@ -252,9 +252,8 @@ def test_a_trip_with_a_recent_google_price_is_skipped(tmp_path):
     st.record(Offer("KHH", "NGO", _d(31), _d(36), 9100.0, "TWD", "IT", 0, "", source="google",
                     provider="serpapi"), observed_at=(NOW - timedelta(hours=3)).isoformat())
     sw = cd.ColdSweeper(st, NOW, left=1, fetcher=lambda *a: _page(_label("9,000", "Tigerair Taiwan")))
-    since = (NOW - timedelta(hours=24)).isoformat(timespec="seconds")
-    assert sw._fresh("KHH", "NGO", _d(31), _d(36), since)
-    assert not sw._fresh("KHH", "NGO", _d(32), _d(37), since)
+    assert sw._fresh("KHH", "NGO", _d(31), _d(36))
+    assert not sw._fresh("KHH", "NGO", _d(32), _d(37))
 
 
 def test_out_of_credits_stops_the_run(tmp_path):

@@ -83,9 +83,11 @@ CREATE TABLE IF NOT EXISTS line_sends (
 
 -- 巡檢最近查過哪些行程（Bright Data 巡檢用，ADR 0004）。查到頁面卻沒有可寫入的直飛價
 -- （那天沒有直飛、航空公司對不上）時 observations 裡不會留下任何東西，沒有這張表的話
--- 下一輪又會查同一趟、每小時白花一次額度。24 小時內不重查；紀錄留 7 天，讓冷門線記得
--- 哪些星期幾查了也沒有直飛（api_miss_trips）。每輪巡檢前刪掉更舊的，約一千多筆。
+-- 下一輪又會查同一趟、每小時白花一次額度。多久重查見 sweep_plan（ADR 0007）；紀錄留 7 天，讓冷門線
+-- 記得哪些星期幾查了也沒有直飛（api_miss_trips）。每輪巡檢前刪掉更舊的，約一千多筆。
 -- parsed＝看得出那天有沒有飛（頁面上有航班，或 Google 明說沒有班次）；驗證碼、改版這種失敗的頁面是 0。
+-- official＝查的當下官網去回加總的估價（official_fares）；之後官網便宜 3% 以上就馬上重查。沒有就空著。
+-- fails＝連續拿到幾次失敗的頁面（看得出結果就歸零）；越多次隔越久再試（sweep_plan.SweepPlan.resting）。
 CREATE TABLE IF NOT EXISTS api_checks (
     provider    TEXT NOT NULL,
     origin      TEXT NOT NULL,
@@ -94,6 +96,8 @@ CREATE TABLE IF NOT EXISTS api_checks (
     return_date TEXT NOT NULL,
     checked_at  TEXT NOT NULL,
     parsed      INTEGER NOT NULL DEFAULT 1,
+    official    REAL,
+    fails       INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (provider, origin, destination, depart_date, return_date)
 );
 
@@ -237,7 +241,12 @@ class Store:
         # 寫明 main.：此時封存檔還沒 attach，但不靠呼叫順序保證只刪主檔的表。
         self.conn.execute("DROP TABLE IF EXISTS main.long_range")
         # migration: api_checks.parsed（2026-11-01）。舊列沒有這個資訊，當成有解析到。
-        if "parsed" not in [r[1] for r in self.conn.execute("PRAGMA table_info(api_checks)")]:
+        ccols = [r[1] for r in self.conn.execute("PRAGMA table_info(api_checks)")]
+        if "official" not in ccols:
+            self.conn.execute("ALTER TABLE api_checks ADD COLUMN official REAL")
+        if "fails" not in ccols:
+            self.conn.execute("ALTER TABLE api_checks ADD COLUMN fails INTEGER NOT NULL DEFAULT 0")
+        if "parsed" not in ccols:
             self.conn.execute(
                 "ALTER TABLE api_checks ADD COLUMN parsed INTEGER NOT NULL DEFAULT 1")
         # migration: api_usage 的耗時欄位（2026-11-09）。舊列沒有這些資訊，記 0。
@@ -583,20 +592,6 @@ class Store:
             "AND julianday(sent_at) >= julianday(?)", (mode, since)).fetchone()
         return int(row[0])
 
-    def has_google_since(self, origin: str, destination: str, depart_date: str,
-                         return_date: str, since: str) -> bool:
-        """同一行程（航線＋去回日）在 since 之後有沒有 Google 實價（任何供應商）。
-
-        跟 serpapi_flights._is_cooled 一樣用 julianday 比較：observed_at 有新舊混合的
-        時間字串格式，直接比字串會在格式不同時比錯。
-        """
-        return self.conn.execute(
-            """SELECT 1 FROM observations
-               WHERE origin=? AND destination=? AND depart_date=? AND return_date=?
-                 AND source='google' AND julianday(observed_at) >= julianday(?)
-               LIMIT 1""",
-            (origin, destination, depart_date, return_date, since)).fetchone() is not None
-
     def google_rows_at(self, observed_at: str, providers: tuple[str, ...],
                        fare_class: str = "any") -> list:
         """這一輪（observed_at 剛好等於這個時間戳）由巡檢供應商寫入的直飛 Google 實價。
@@ -626,13 +621,19 @@ class Store:
 
     def recent_trip_prices(self, origin: str, destination: str, depart_from: str, depart_to: str,
                            since: str, before: str, min_nights: int, max_nights: int) -> list[float]:
-        """同期行情（seasonal）：出發日在 [depart_from, depart_to] 的各趟，取 [since, before) 內**最近
-        一次**查到的最低直飛 Google 實價。住 min～max 晚、出發日至少在觀測日 2 天後（跟警報條件一樣）。
+        """同期行情（seasonal）：recent_trips 的價格那一欄。"""
+        return [price for _, price in self.recent_trips(origin, destination, depart_from, depart_to,
+                                                        since, before, min_nights, max_nights)]
+
+    def recent_trips(self, origin: str, destination: str, depart_from: str, depart_to: str,
+                     since: str, before: str, min_nights: int, max_nights: int) -> list[tuple[str, float]]:
+        """出發日在 [depart_from, depart_to] 的各趟 [(出發日, 價格)]，取 [since, before) 內**最近一次**查到的
+        最低直飛 Google 實價。住 min～max 晚、出發日至少在觀測日 2 天後（跟警報條件一樣）。
 
         不含 before 當下：要拿來判斷的那一筆不能算進自己的行情裡。"""
         rows = self.conn.execute(
-            """SELECT price FROM (
-                 SELECT price, ROW_NUMBER() OVER (
+            """SELECT depart_date, price FROM (
+                 SELECT depart_date, price, ROW_NUMBER() OVER (
                           PARTITION BY depart_date, return_date
                           ORDER BY julianday(observed_at) DESC) AS rk
                  FROM (SELECT depart_date, return_date, observed_at, MIN(price) AS price
@@ -647,7 +648,7 @@ class Store:
                        GROUP BY depart_date, return_date, observed_at))
                WHERE rk = 1""",
             (origin, destination, depart_from, depart_to, min_nights, max_nights, since, before)).fetchall()
-        return [r[0] for r in rows]
+        return [(r[0], r[1]) for r in rows]
 
     def alerts_by_reason_since(self, origin: str, destination: str, reason: str, since: str) -> int:
         """這條線 since（含）之後以某個理由通知過幾則。"""
@@ -685,8 +686,10 @@ class Store:
 
     def record_api_check(self, provider: str, origin: str, destination: str,
                          depart_date: str, return_date: str, checked_at: str,
-                         *, parsed: bool = True, want: str | None = None) -> None:
-        """記下拿過這趟的頁面；want＝這次是替哪一組航空公司查的（carrier 簽章，沒有就不記）。"""
+                         *, parsed: bool = True, want: str | None = None,
+                         official: float | None = None) -> None:
+        """記下拿過這趟的頁面；want＝這次是替哪一組航空公司查的（carrier 簽章，沒有就不記）；
+        official＝當下官網去回加總的估價（沒有就空著）。"""
         if want:
             self.conn.execute(
                 """INSERT INTO api_check_wants VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -695,11 +698,14 @@ class Store:
                 (provider, origin, destination, depart_date, return_date, want, checked_at))
         self.conn.execute(
             """INSERT INTO api_checks
-                 (provider, origin, destination, depart_date, return_date, checked_at, parsed)
-               VALUES (?, ?, ?, ?, ?, ?, ?)
+                 (provider, origin, destination, depart_date, return_date, checked_at, parsed, official, fails)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(provider, origin, destination, depart_date, return_date)
-               DO UPDATE SET checked_at = excluded.checked_at, parsed = excluded.parsed""",
-            (provider, origin, destination, depart_date, return_date, checked_at, int(parsed)))
+               DO UPDATE SET checked_at = excluded.checked_at, parsed = excluded.parsed,
+                             official = COALESCE(excluded.official, official),
+                             fails = CASE WHEN excluded.parsed THEN 0 ELSE MAX(fails, 1 - parsed) + 1 END""",
+            (provider, origin, destination, depart_date, return_date, checked_at, int(parsed), official,
+             int(not parsed)))
         self.conn.commit()
 
     def api_checked_since(self, provider: str, origin: str, destination: str,
@@ -714,18 +720,43 @@ class Store:
             (provider, origin, destination, depart_date, return_date, since)
         ).fetchone() is not None
 
-    def dead_trip(self, origin: str, destination: str, depart_date: str, return_date: str,
-                  since: str, *, providers: int = 2) -> bool:
-        """since 之後至少 providers 家拿到這趟的頁面都解析不到航班，而且沒有任何一家解析到
-        （2026-11-24：2027 年 9–10 月的遠期日子三家輪流各查一次、全部解析不到）。"""
-        bad, good = self.conn.execute(
-            """SELECT COUNT(DISTINCT CASE WHEN parsed=0 THEN provider END),
-                      COUNT(CASE WHEN parsed=1 THEN 1 END)
-               FROM api_checks
-               WHERE origin=? AND destination=? AND depart_date=? AND return_date=?
-                 AND julianday(checked_at) >= julianday(?)""",
-            (origin, destination, depart_date, return_date, since)).fetchone()
-        return bad >= providers and not good
+    def failed_pages(self, provider: str, origin: str, destination: str,
+                     depart_date: str, return_date: str) -> tuple[int, float] | None:
+        """這個供應商最近一次查這趟時頁面看不出結果（驗證頁、首頁之類）→ (連續幾次了, 那次的 julianday)；
+        最近一次看得出來、或沒查過 → None。"""
+        row = self.conn.execute(
+            """SELECT MAX(fails, 1), julianday(checked_at) FROM api_checks
+               WHERE provider=? AND origin=? AND destination=? AND depart_date=? AND return_date=? AND parsed=0""",
+            (provider, origin, destination, depart_date, return_date)).fetchone()
+        return None if row is None else (int(row[0]), float(row[1]))
+
+    def trip_looks(self, origin: str, destination: str, since: str) -> dict:
+        """since 之後每一趟最近一次查到什麼，不分哪一家查的：
+        {(去程日, 回程日): (julianday, 最低直飛實價或 None, 官網估價或 None)}。
+
+        價格 None＝最近一次查的時候沒有去回都直飛的班次。官網估價是最近一次記在 api_checks 的（SerpAPI、
+        Scrape.do 不記）。失敗的頁面看不出結果，不算。"""
+        out: dict = {}
+        for dep, ret, at, price in self.conn.execute(
+                """SELECT depart_date, return_date, at, MIN(price) FROM (
+                     SELECT depart_date, return_date, price, julianday(observed_at) AS at,
+                            MAX(julianday(observed_at)) OVER (PARTITION BY depart_date, return_date) AS newest
+                     FROM observations
+                     WHERE origin=? AND destination=? AND source='google' AND fare_class='any' AND stops=0
+                       AND return_date IS NOT NULL AND return_date != ''
+                       AND julianday(observed_at) >= julianday(?))
+                   WHERE at = newest GROUP BY depart_date, return_date""", (origin, destination, since)):
+            out[(dep, ret)] = (at, price, None)
+        # SQLite：跟 MAX() 一起選的欄位取自最大值那一列
+        for dep, ret, at, official in self.conn.execute(
+                """SELECT depart_date, return_date, MAX(julianday(checked_at)), official FROM api_checks
+                   WHERE origin=? AND destination=? AND parsed=1 AND julianday(checked_at) >= julianday(?)
+                   GROUP BY depart_date, return_date""", (origin, destination, since)):
+            seen = out.get((dep, ret))
+            # 同一輪寫入的觀測和查價紀錄時間相同；查價紀錄比較新＝那次沒有可寫入的直飛價
+            out[(dep, ret)] = ((at, None, official) if seen is None or at > seen[0] + 1e-6
+                               else (seen[0], seen[1], official))
+        return out
 
     def api_checked_for(self, provider: str, origin: str, destination: str,
                         depart_date: str, return_date: str, want: str, since: str) -> bool:
