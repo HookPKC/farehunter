@@ -14,6 +14,7 @@ from farehunter import cheap_day_notify as C
 from farehunter.cheap_day_notify import (notifiable, format_cheap_day,
                                          should_notify, run, MAX_AGE_HOURS,
                                          SUPPRESS_DAYS, RENOTIFY_DROP_PCT)
+from farehunter.google_links import booking_url
 from farehunter.storage import Store
 
 NOW = datetime(2026, 9, 1, 12, 0, tzinfo=timezone.utc)
@@ -152,12 +153,8 @@ def test_message_shows_exact_price_never_an_estimate():
     assert "Google 實價" in t
 
 
-def test_message_has_the_frozen_booking_link():
-    """q= 的組法與 notify.format_alert 完全一致。專案實測過改了會讓
-    Google 的解析退化（HANDOFF_AI §2 明列為禁區）。"""
-    t = format_cheap_day(_item())
-    assert ("https://www.google.com/travel/flights?q=Flights%20from%20TPE"
-            "%20to%20NRT%20on%202026-11-20%20through%202026-11-25") in t
+def test_message_has_the_same_booking_link_as_alerts():
+    assert booking_url("TPE", "NRT", "2026-11-20", "2026-11-25") in format_cheap_day(_item())
 
 
 def test_message_covers_dates_airline_and_discount():

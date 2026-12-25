@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import farehunter.runner as runner_mod                              # noqa: E402
 from farehunter import brightdata_flights as bd                     # noqa: E402
 from farehunter import trip_watch as tw                             # noqa: E402
+from farehunter.google_links import booking_url                     # noqa: E402
 from farehunter.storage import Store                                # noqa: E402
 
 NOW = datetime(2026, 11, 27, 6, 17, tzinfo=timezone.utc)
@@ -37,7 +38,7 @@ def test_first_check_says_it_started_and_later_only_real_changes_are_sent(tmp_pa
     s = _run(st, NOW, _page("9,752"), sent)
     assert s == {"trips": 1, "checked": 1, "notified": 1, "errors": 0}
     assert "開始追蹤" in sent[0] and "9,752" in sent[0] and "高雄⇄熊本 3/2（二）–3/9（二） 7 晚" in sent[0]
-    assert "q=Flights%20from%20KHH%20to%20KMJ%20on%202027-03-02%20through%202027-03-09" in sent[0]
+    assert sent[0].endswith("立即比價: " + booking_url("KHH", "KMJ", "2027-03-02", "2027-03-09"))
     # 12 小時內不再查
     assert _run(st, NOW + timedelta(hours=11), _page("9,000"), sent)["checked"] == 0
     # 便宜不到 3%：查了、不通知

@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from .google_links import booking_url
 from .models import Offer
 from .analyzer import Verdict
 from .normalize import CACHE_SOURCES
@@ -88,11 +89,7 @@ def format_alert(offer: Offer, verdict: Verdict, state=None) -> str:
         nights = (_d.fromisoformat(offer.return_date) - dep).days
         day += f" ↩ {offer.return_date}（{nights} 天來回）"
     who = offer.carriers or "多家航空（點入查看）"
-    q = f"Flights from {offer.origin} to {offer.destination} on {offer.depart_date}"
-    if offer.return_date:
-        q += f" through {offer.return_date}"
-    from urllib.parse import quote
-    booking = "https://www.google.com/travel/flights?q=" + quote(q)
+    booking = booking_url(offer.origin, offer.destination, offer.depart_date, offer.return_date)
     route = f"{offer.origin}⇄{offer.destination}"
 
     st = getattr(state, "state", None)

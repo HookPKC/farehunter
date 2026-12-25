@@ -63,8 +63,9 @@ Bright Data 的用量看 prices.db 的 `api_usage`（每日每來源），配速
 
 ## 2. 絕對禁區（違反任一項＝事故）
 
-- 不重寫 Recommendation Engine；不動 Google Flights 深連結的 `q=` 參數（實測
-  過會解析退化，已凍結）
+- 不重寫 Recommendation Engine；Google Flights 深連結（`google_links.booking_url`、看板 `gfLink`）
+  不往 `q=` 加自然語言（實測過會解析退化）。2026-12-25 使用者同意改成結構化的 `tfs=`、只列去回都直飛；
+  再要改（人數、艙等）一樣先提案，改完要請使用者用手機點一次才算完成
 - 不改價格語意（六處對齊：google 觀測價精確、快取一律「約 NT$X」百位化）；
   不改通知語意（3 處測試鎖定）
 - 不把「run success / repo 有新 code」當部署驗收（見 §5）

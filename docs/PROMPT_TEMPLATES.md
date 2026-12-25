@@ -105,7 +105,7 @@
 你將接手 FareHunter 專案的一個任務。開始前先讀 docs/PLAYBOOK_SHORT.md，
 嚴格遵守其中 10 條守則與 5 個高風險區。
 特別注意：
-- gfLink 的 q= 已凍結（實測過加參數會退化），不要動
+- 深連結（gfLink、google_links.py）用 tfs=；不要往 q= 加自然語言，改了要真機點一次
 - 價格顯示原則：google 觀測價精確、快取一律「約 NT$X」百位化
 - 快取來源信心永不 High、Best 可能比 cheapest 貴——這些是刻意設計，不要「優化」
 - 任何語意類改動先提案等我確認

@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import pytest
 
+from farehunter.google_links import booking_url
 from farehunter.models import Offer
 from farehunter.travelpayouts import parse_offers
 from farehunter.storage import Store
@@ -237,9 +238,9 @@ def test_repo_config_is_valid():
 def test_format_alert_uses_google_link_with_dates():
     from farehunter.analyzer import Verdict
     v = Verdict(True, "absolute", "6,800 TWD <= 門檻 7,000")
-    # 即使來源附帶 aviasales 深連結，也統一用 Google Flights（帶去回日期）
+    # 即使來源附帶 aviasales 深連結，也統一用 Google Flights（帶去回日期、只列去回都直飛）
     text = format_alert(make_offer(6800, link="https://www.aviasales.com/search/x"), v)
-    assert "google.com/travel/flights" in text
+    assert booking_url("TPE", "NRT", "2099-09-18", "2099-09-23") in text
     assert "aviasales" not in text
     assert "TPE⇄NRT" in text and "約 6,800 TWD" in text   # 快取來源 → 約值
     # UNVERIFIED 文案:標題必須同時帶出「疑似低價」與「尚未經 Google 驗證」

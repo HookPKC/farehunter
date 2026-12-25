@@ -35,6 +35,7 @@ from datetime import date, datetime, timedelta, timezone
 import requests
 
 from . import calendar_hints, official_fares, sweep_plan
+from .google_links import nonstop_tfs
 from .models import Offer
 from .price_state import carrier_signature
 from .travelpayouts import FULL_SERVICE
@@ -142,23 +143,6 @@ def configured() -> bool:
     return bool(os.environ.get("BRIGHTDATA_API_KEY"))
 
 
-def _tfs(origin: str, dest: str, depart: str, ret: str) -> str:
-    """Google Flights 網址的 tfs 參數：來回、1 位成人、經濟艙，去程和回程都只要直飛。
-
-    內容是 protobuf，Google 沒有公開格式；這裡產生的跟 PyPI flights 0.11.1 逐字相同（有測試鎖住）。
-    """
-    def leg(a: str, b: str, day: str) -> bytes:
-        body = (b"\x12\x0a" + day.encode()                      # 欄位 2：日期 YYYY-MM-DD
-                + b"\x28\x00"                                    # 欄位 5：最多轉機 0 次
-                + b"\x6a\x07\x08\x01\x12\x03" + a.encode()       # 欄位 13：出發機場
-                + b"\x72\x07\x08\x01\x12\x03" + b.encode())      # 欄位 14：抵達機場
-        return b"\x1a" + bytes([len(body)]) + body               # 欄位 3：一段航程
-
-    raw = (b"\x08\x1c\x10\x02" + leg(origin, dest, depart) + leg(dest, origin, ret)
-           + b"\x40\x01\x48\x01\x70\x01\x98\x01\x01")            # 1 位成人、經濟艙、來回
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
-
-
 def search_url(origin: str, dest: str, depart: str, ret: str) -> str:
     """要抓的 Google Flights 搜尋頁，限定**去程和回程都直飛**。抓頁面的各家（Bright Data、ChocoData、
     ScrapingAnt、ZenRows）都用這個網址。
@@ -167,9 +151,9 @@ def search_url(origin: str, dest: str, depart: str, ret: str) -> str:
     去程標直飛的那個價格可能配的是轉機回程。實測 KHH-KIX 02/01–02/04：q= 顯示直飛 12,102，去回都
     直飛其實是 14,485。改用 tfs 限定直飛後，跟 SerpAPI（stops=1）同一趟 8/8 對得上。
 
-    跟通知、看板裡的 Google Flights 深連結是兩回事：那個 q= 參數凍結不動（HANDOFF §2）。
+    給人點的連結（通知、看板）是 google_links.booking_url：同一套編碼，只有語言不同。
     """
-    return ("https://www.google.com/travel/flights?tfs=" + _tfs(origin, dest, depart, ret)
+    return ("https://www.google.com/travel/flights?tfs=" + nonstop_tfs(origin, dest, depart, ret)
             + "&curr=TWD&hl=en&gl=tw")
 
 
