@@ -1,26 +1,22 @@
 {
- "errors": [],
- "probe": {
-  "keys": [
-   "airports",
-   "best_flights",
-   "other_flights",
-   "price_insights",
-   "search_parameters"
-  ]
- },
- "verified": [
-  "[cheap_day] TPE→NRT 2027-01-27 12694 MM（看板估價 12071 → 實價差 +5.2%）",
-  "[cheap_day] KHH→NRT 2027-02-09 12246 GK（看板估價 12131 → 實價差 +0.9%）"
+ "errors": [
+  "KHH→NRT 2027-02-10: HTTP 502: Please try again, and if the issue continues, contact support.",
+  "TPE→NRT 2027-01-31: HTTP 502: Please try again, and if the issue continues, contact support."
  ],
- "failed_days": [],
+ "probe": null,
+ "verified": [],
+ "failed_days": [
+  "2026-12-26"
+ ],
  "summary": {
   "searched": 2,
-  "verified": 2,
-  "errors": 0,
+  "verified": 0,
+  "errors": 2,
   "cheap_day": 2,
   "unverified": 0,
-  "retries": 2,
-  "failed_days": []
+  "retries": 4,
+  "failed_days": [
+   "2026-12-26"
+  ]
  }
 }
