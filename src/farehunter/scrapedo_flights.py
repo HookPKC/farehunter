@@ -27,6 +27,11 @@ class ScrapeDoError(RuntimeError):
     pass
 
 
+class ScrapeDoUnavailable(ScrapeDoError):
+    """對方暫時出問題（HTTP 5xx、連線失敗、逾時）：再試一次可能就好，而且失敗的不扣點數。
+    點數用完、金鑰錯、參數錯不算——再試也一樣。"""
+
+
 def search_flights(origin: str, destination: str, outbound: str, ret: str,
                    currency: str = "TWD",
                    api_key: str | None = None,
@@ -50,14 +55,15 @@ def search_flights(origin: str, destination: str, outbound: str, ret: str,
             "hl": "zh-TW",
         }, timeout=90)
     except requests.RequestException as exc:
-        raise ScrapeDoError(f"transport: {type(exc).__name__}: {exc}"
-                            .replace(key, "***")[:300]) from exc
+        raise ScrapeDoUnavailable(f"transport: {type(exc).__name__}: {exc}"
+                                  .replace(key, "***")[:300]) from exc
+    failure = ScrapeDoUnavailable if resp.status_code >= 500 else ScrapeDoError
     try:
         payload = resp.json()
     except ValueError:
-        raise ScrapeDoError(f"HTTP {resp.status_code}: non-JSON {resp.text[:200]}")
+        raise failure(f"HTTP {resp.status_code}: non-JSON {resp.text[:200]}")
     if resp.status_code != 200 or payload.get("error"):
-        raise ScrapeDoError(
+        raise failure(
             f"HTTP {resp.status_code}: {payload.get('message') or payload.get('error') or resp.text[:200]}")
     return payload
 

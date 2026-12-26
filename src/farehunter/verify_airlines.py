@@ -23,7 +23,7 @@ from datetime import date as _date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .scrapedo_flights import (search_flights, parse_cheapest_direct,
-                               VERIFICATIONS_PER_DAY, ScrapeDoError)
+                               VERIFICATIONS_PER_DAY, ScrapeDoError, ScrapeDoUnavailable)
 from .serpapi_flights import cheap_days_candidates, _is_cooled
 from .cheap_days import DROP_PCT, FRESH_HOURS
 from .storage import Store
@@ -55,6 +55,19 @@ log = logging.getLogger(__name__)
 #: 只收 24 小時內的觀測，但那是 export_web 跑的時候。若 export 停擺，
 #: data.json 會凍結在舊的推薦上，這裡是第二道防線。
 CANDIDATE_MAX_AGE_DAYS = 14
+
+#: Scrape.do 偶爾整段時間回 HTTP 502（2026-11-29～12-26 有 6 天碰到；12-26 實測同一時間 3 次有 1 次成功）。
+#: 同一趟最多試 ATTEMPTS 次，失敗的排到最後再試；開始 RETRY_DEADLINE_S 秒後就不再重試——一次 502 要等
+#: 將近 1 分鐘，整個 job 的上限是 15 分鐘。
+ATTEMPTS = 3
+RETRY_PAUSE_S = 10
+RETRY_DEADLINE_S = 480
+
+#: 結果報告，跟著這個 workflow 一起 commit；連續全部失敗幾次（failed_runs）也記在裡面。
+REPORT_PATH = "docs/verify-report.json"
+#: 連續這麼多次（每天一次）全部失敗，才讓 workflow 變紅、寄失敗信。原本一次就紅，還連後面的看板更新和
+#: 便宜日推播一起跳過；那兩步用的是資料庫裡所有來源的實價，不必等這一家。
+FAIL_RUNS = 3
 
 
 def _too_old(observed_at: str, max_age_days: int, now: datetime) -> bool:
@@ -200,20 +213,54 @@ def _gap_note(cand: dict, real_price: float) -> str:
     return f"（{label} {est:.0f} → 實價差 {diff:+.1f}%）"
 
 
+def _failed_runs(summary: dict, report_path: Path) -> int:
+    """到這次為止連續全部失敗幾次。沒有要查的（searched=0）看不出好壞，維持上次的數字。"""
+    try:
+        before = int(json.loads(report_path.read_text(encoding="utf-8")).get("failed_runs") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        before = 0
+    if not summary["searched"]:
+        return before
+    return before + 1 if health.sweep_failed_entirely(summary) else 0
+
+
+def exit_code(summary: dict) -> int:
+    """連續 FAIL_RUNS 次全部失敗才回 1（見 FAIL_RUNS 的說明）。"""
+    if health.sweep_failed_entirely(summary) and summary["failed_runs"] < FAIL_RUNS:
+        log.warning("這次全部失敗（連續第 %d 次，滿 %d 次 workflow 才會變紅）",
+                    summary["failed_runs"], FAIL_RUNS)
+        return 0
+    return health.sweep_exit_code(summary, "verify_airlines")
+
+
 def run(db_path: str = "prices.db",
-        data_path: str | None = None) -> dict:
+        data_path: str | None = None, *, report_path: str = REPORT_PATH) -> dict:
     store = Store(db_path)
     summary = {"searched": 0, "verified": 0, "errors": 0,
-               "cheap_day": 0, "unverified": 0}
+               "cheap_day": 0, "unverified": 0, "retries": 0}
     report = {"errors": [], "probe": None, "verified": []}
+    started = time.monotonic()
     try:
-        for cand in pick_candidates(store, data_path=data_path):
-            o, d = cand["origin"], cand["destination"]
+        candidates = pick_candidates(store, data_path=data_path)
+        for cand in candidates:
             summary["searched"] += 1
             summary[cand["kind"]] = summary.get(cand["kind"], 0) + 1
+        queue = [(cand, 1) for cand in candidates]
+        while queue:
+            cand, attempt = queue.pop(0)
+            o, d = cand["origin"], cand["destination"]
+            if attempt > 1:
+                time.sleep(RETRY_PAUSE_S)
             try:
                 payload = search_flights(o, d, cand["depart_date"], cand["return_date"])
             except ScrapeDoError as exc:
+                if (isinstance(exc, ScrapeDoUnavailable) and attempt < ATTEMPTS
+                        and time.monotonic() - started < RETRY_DEADLINE_S):
+                    log.warning("Scrape.do 暫時失敗 %s→%s %s（第 %d 次），稍後再試：%s",
+                                o, d, cand["depart_date"], attempt, exc)
+                    summary["retries"] += 1
+                    queue.append((cand, attempt + 1))
+                    continue
                 log.error("Verify failed %s→%s %s: %s", o, d, cand["depart_date"], exc)
                 summary["errors"] += 1
                 report["errors"].append(f"{o}→{d} {cand['depart_date']}: {exc}")
@@ -242,9 +289,10 @@ def run(db_path: str = "prices.db",
             time.sleep(1)
     finally:
         store.close()
+    path = Path(report_path)
+    summary["failed_runs"] = report["failed_runs"] = _failed_runs(summary, path)
     report["summary"] = summary
-    Path("docs/verify-report.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info("Verify summary: %s", summary)
     return summary
 
@@ -257,6 +305,6 @@ if __name__ == "__main__":
     print(f"航空驗證完成: 查詢 {s['searched']} 次（看板 {s['cheap_day']}"
           f"/補航班 {s['unverified']}）, 確認 {s['verified']} 筆, "
           f"錯誤 {s['errors']} 次")
-    # 全軍覆沒時以非零結束碼失敗——見 health.sweep_exit_code 的說明：
+    # 一直全部失敗時以非零結束碼失敗——見 health.sweep_exit_code 的說明：
     # SearchApi 額度用完後，這支程式曾連續五週回 0 記錄 16 錯誤而 workflow 全綠。
-    raise SystemExit(health.sweep_exit_code(s, "verify_airlines"))
+    raise SystemExit(exit_code(s))
