@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass, replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import requests
 
@@ -42,7 +42,9 @@ PICKER_URL = f"https://{HOST}/api/v1/getCalendarPicker"
 #: 今天用量低於 PICKER_DAILY_CEILING 時才抓，其餘留給警報驗證。每輪最多抓 1 段。
 PICKER_WINDOW_CEILING = 90   # 留 40 次（20 則）給驗證；2026-12-25 驗證改成一則兩次，從 65 調高
 PICKER_DAILY_CEILING = 3
+PICKER_RETRY_HOURS = 23      # Picker 失敗後隔多久再試一次（2026-12-24 起整個功能壞掉，一天試 3 次都白費）
 PROVIDER = "gflights2"
+PICKER = PROVIDER + "-picker"      # provider_exhaustion 裡「Picker 正在失敗」的那一列；抓到就刪掉
 WINDOW_DAYS = 30
 WINDOW_MAX = 130             # 每月 150 次，留 20 次給手動探測與誤差
 DAILY_MAX = 10
@@ -144,8 +146,10 @@ def fetch_picker(origin: str, dest: str, start: str, end: str, *, nights: int,
 def refresh_hints(store, now, *, fetcher=None) -> dict:
     """該重抓的 Picker 時間段抓一段（每輪最多 1 次請求），寫進 calendar_hints。
 
-    哪一段該抓：那段日期裡、REFRESH_DAYS 天內抓到的線索不到一半。額度不夠（留給警報驗證）
-    就不抓；失敗只記 log——線索過期後巡檢自然退回固定日期。
+    哪一段該抓：那段日期裡、REFRESH_DAYS 天內抓到的線索不到一半；有好幾段時每天從不同的一段開始，
+    其中一段一直失敗也不會擋住其他段。額度不夠（留給警報驗證）就不抓。
+    失敗：隔 PICKER_RETRY_HOURS 小時才再試一次（skipped 記 "failing"），抓到就恢復正常；線索過期後
+    巡檢不用它，照官網、快取和固定日期查。
     Picker 關閉（calendar_hints.ENABLED＝False）時不連外、不記用量，skipped 記 "off"。
     """
     stats = {"requests": 0, "ok": 0, "hints": 0, "errors": 0, "skipped": ""}
@@ -158,27 +162,27 @@ def refresh_hints(store, now, *, fetcher=None) -> dict:
     if window >= PICKER_WINDOW_CEILING or today >= PICKER_DAILY_CEILING:
         stats["skipped"] = "quota"
         return stats
+    stamp = now.isoformat(timespec="seconds")
+    failing = store.exhaustion(PICKER)
+    if failing and now - datetime.fromisoformat(failing[1]) < timedelta(hours=PICKER_RETRY_HOURS):
+        stats["skipped"] = "failing"
+        return stats
     since = (now - timedelta(days=calendar_hints.REFRESH_DAYS)).isoformat(timespec="seconds")
-    due = None
-    for start, end in calendar_hints.windows(day):
-        for o, d in calendar_hints.ROUTES:
-            have = store.calendar_hints_fresh(o, d, start.isoformat(), end.isoformat(), since)
-            if have < calendar_hints.WINDOW_DAYS // 2:
-                due = (o, d, start.isoformat(), end.isoformat())
-                break
-        if due:
-            break
-    if due is None:
+    windows = [(o, d, start.isoformat(), end.isoformat())
+               for start, end in calendar_hints.windows(day) for o, d in calendar_hints.ROUTES]
+    due = [w for w in windows if store.calendar_hints_fresh(*w, since) < calendar_hints.WINDOW_DAYS // 2]
+    if not due:
         stats["skipped"] = "fresh"
         return stats
-    o, d, start, end = due
+    o, d, start, end = due[day.toordinal() % len(due)]
     stats["requests"] = 1
     ok = False
     try:
         rows = (fetcher or fetch_picker)(o, d, start, end, nights=calendar_hints.STAY_NIGHTS)
         if not rows:
             raise GFlights2Error("picker returned no usable rows")
-        store.record_calendar_hints(o, d, rows, now.isoformat(timespec="seconds"))
+        store.record_calendar_hints(o, d, rows, stamp)
+        store.clear_exhausted(PICKER)
         ok = True
         stats["ok"], stats["hints"] = 1, len(rows)
     except GFlights2Error as exc:
@@ -189,6 +193,8 @@ def refresh_hints(store, now, *, fetcher=None) -> dict:
         log.warning("google-flights2 Picker %s→%s 意外失敗：%s", o, d, type(exc).__name__)
     finally:
         store.record_api_usage(PROVIDER, day.isoformat(), ok=ok)
+        if not ok:
+            store.record_exhausted(PICKER, stamp)
     return stats
 
 
