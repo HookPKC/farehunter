@@ -7,6 +7,16 @@
 檔名、專有名詞可以保留原文。`.claude/settings.json` 設了 `language`，另有 hook 每則訊息提醒、
 回覆完檢查（`.claude/hooks/zh_only.py`）：最後一則回覆主要是英文就會被擋下重寫。
 
+## 改完的驗收
+
+- `python -m pytest tests/` 全過（不需網路與金鑰），回報時附上實際通過與跳過的項數。
+- 要實際跑一次主流程時，指定另一個資料庫：`python run.py config.yaml /tmp/test.db`。
+  根目錄的 `prices.db` 是正式歷史資料，由 GitHub Actions 寫入。
+  先移除環境裡的 `TELEGRAM_BOT_TOKEN` 和 `LINE_CHANNEL_ACCESS_TOKEN`，留著就會真的發出通知。
+- 改到通知規則或門檻：用歷史資料重播，列出改動前後各會發幾則通知（做法見 ADR 0006）。
+
+使用者只講要的結果，步驟自己決定；會增加付費額度用量或改變通知數量的做法先問。
+
 ## Agent skills
 
 ### Issue tracker
