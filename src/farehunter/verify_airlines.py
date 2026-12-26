@@ -245,21 +245,23 @@ def run(db_path: str = "prices.db",
         for cand in candidates:
             summary["searched"] += 1
             summary[cand["kind"]] = summary.get(cand["kind"], 0) + 1
-        queue = [(cand, 1) for cand in candidates]
+        queue = [(cand, 1, None) for cand in candidates]      # (行程, 第幾次, 上次的錯誤)
         while queue:
-            cand, attempt = queue.pop(0)
+            cand, attempt, last_error = queue.pop(0)
             o, d = cand["origin"], cand["destination"]
-            if attempt > 1:
-                time.sleep(RETRY_PAUSE_S)
             try:
+                if last_error is not None:
+                    if time.monotonic() - started >= RETRY_DEADLINE_S:
+                        raise last_error                      # 沒時間再試了，算失敗
+                    time.sleep(RETRY_PAUSE_S)
+                    summary["retries"] += 1
                 payload = search_flights(o, d, cand["depart_date"], cand["return_date"])
             except ScrapeDoError as exc:
                 if (isinstance(exc, ScrapeDoUnavailable) and attempt < ATTEMPTS
                         and time.monotonic() - started < RETRY_DEADLINE_S):
                     log.warning("Scrape.do 暫時失敗 %s→%s %s（第 %d 次），稍後再試：%s",
                                 o, d, cand["depart_date"], attempt, exc)
-                    summary["retries"] += 1
-                    queue.append((cand, attempt + 1))
+                    queue.append((cand, attempt + 1, exc))
                     continue
                 log.error("Verify failed %s→%s %s: %s", o, d, cand["depart_date"], exc)
                 summary["errors"] += 1
