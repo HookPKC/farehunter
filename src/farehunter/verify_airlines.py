@@ -63,11 +63,11 @@ ATTEMPTS = 3
 RETRY_PAUSE_S = 10
 RETRY_DEADLINE_S = 480
 
-#: 結果報告，跟著這個 workflow 一起 commit；連續全部失敗幾次（failed_runs）也記在裡面。
+#: 結果報告，跟著這個 workflow 一起 commit；上次查到之後有哪幾天全部失敗（failed_days）也記在裡面。
 REPORT_PATH = "docs/verify-report.json"
-#: 連續這麼多次（每天一次）全部失敗，才讓 workflow 變紅、寄失敗信。原本一次就紅，還連後面的看板更新和
-#: 便宜日推播一起跳過；那兩步用的是資料庫裡所有來源的實價，不必等這一家。
-FAIL_RUNS = 3
+#: 連續這麼多天全部失敗，才讓 workflow 變紅、寄失敗信。原本一次就紅，還連後面的看板更新和便宜日推播
+#: 一起跳過；那兩步用的是資料庫裡所有來源的實價，不必等這一家。
+FAIL_DAYS = 3
 
 
 def _too_old(observed_at: str, max_age_days: int, now: datetime) -> bool:
@@ -213,28 +213,33 @@ def _gap_note(cand: dict, real_price: float) -> str:
     return f"（{label} {est:.0f} → 實價差 {diff:+.1f}%）"
 
 
-def _failed_runs(summary: dict, report_path: Path) -> int:
-    """到這次為止連續全部失敗幾次。沒有要查的（searched=0）看不出好壞，維持上次的數字。"""
+def _failed_days(summary: dict, report_path: Path, today: str) -> list[str]:
+    """上次查到之後，有哪幾天全部失敗（含今天）。同一天手動多跑幾次只算一天；沒有要查的
+    （searched=0）看不出好壞，維持原樣。"""
     try:
-        before = int(json.loads(report_path.read_text(encoding="utf-8")).get("failed_runs") or 0)
-    except (OSError, ValueError, TypeError, AttributeError):
-        before = 0
+        before = [str(day) for day in json.loads(report_path.read_text(encoding="utf-8"))["failed_days"]]
+    except (OSError, ValueError, TypeError, KeyError):
+        before = []
     if not summary["searched"]:
         return before
-    return before + 1 if health.sweep_failed_entirely(summary) else 0
+    if not health.sweep_failed_entirely(summary):
+        return []
+    return before if today in before else [*before, today]
 
 
 def exit_code(summary: dict) -> int:
-    """連續 FAIL_RUNS 次全部失敗才回 1（見 FAIL_RUNS 的說明）。"""
-    if health.sweep_failed_entirely(summary) and summary["failed_runs"] < FAIL_RUNS:
-        log.warning("這次全部失敗（連續第 %d 次，滿 %d 次 workflow 才會變紅）",
-                    summary["failed_runs"], FAIL_RUNS)
+    """連續 FAIL_DAYS 天全部失敗才回 1（見 FAIL_DAYS 的說明）。"""
+    if health.sweep_failed_entirely(summary) and len(summary["failed_days"]) < FAIL_DAYS:
+        log.warning("今天全部失敗（連續第 %d 天，滿 %d 天 workflow 才會變紅）",
+                    len(summary["failed_days"]), FAIL_DAYS)
         return 0
     return health.sweep_exit_code(summary, "verify_airlines")
 
 
 def run(db_path: str = "prices.db",
-        data_path: str | None = None, *, report_path: str = REPORT_PATH) -> dict:
+        data_path: str | None = None, *, report_path: str = REPORT_PATH,
+        now: datetime | None = None) -> dict:
+    today = (now or datetime.now(timezone.utc)).date().isoformat()
     store = Store(db_path)
     summary = {"searched": 0, "verified": 0, "errors": 0,
                "cheap_day": 0, "unverified": 0, "retries": 0}
@@ -292,7 +297,7 @@ def run(db_path: str = "prices.db",
     finally:
         store.close()
     path = Path(report_path)
-    summary["failed_runs"] = report["failed_runs"] = _failed_runs(summary, path)
+    summary["failed_days"] = report["failed_days"] = _failed_days(summary, path, today)
     report["summary"] = summary
     path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info("Verify summary: %s", summary)

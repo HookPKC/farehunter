@@ -163,8 +163,8 @@ monitor 每小時 `:17` 應產生一筆 `chore: price observations` commit。**�
   「推播失敗」）＝推播管道一時連不上，設計行為：那則通知沒記成已送出，下一輪會再送。
   2026-10-26 以前這種例外會直接讓整輪掛掉、Export／Commit 都不跑（`notify.py`）。
   只有整天都送不出去才需要查 token 或管道設定。
-- Verify Airlines 綠色但 log 有「這次全部失敗（連續第 N 次…）」＝Scrape.do 當天回 502（重試 3 次都沒過），
-  設計行為：看板、便宜日推播照做，連續 3 次才變紅（`verify_airlines.FAIL_RUNS`，RUNBOOK §3d-5）。
+- Verify Airlines 綠色但 log 有「今天全部失敗（連續第 N 天…）」＝Scrape.do 當天回 502（重試 3 次都沒過），
+  設計行為：看板、便宜日推播照做，連續 3 天才變紅（`verify_airlines.FAIL_DAYS`，RUNBOOK §3d-5）。
 - **KHH→NGO 長期 stale/dead ≠ 斷線**。Travelpayouts 只回 Aviasales 使用者近 7 天
   實際搜尋過的票價，這條線約 1–3 週才被搜一次：2026-07～09 共 6 段資料，每段
   都是一筆台灣虎航直飛票價、剛好存活 7 天後消失（最後一段 09-14～09-21），

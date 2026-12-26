@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      # 查價失敗不擋後面的看板、便宜日推播和 commit（用的是資料庫裡所有來源的實價，連續失敗幾次也要
+      # 查價失敗不擋後面的看板、便宜日推播和 commit（用的是資料庫裡所有來源的實價，哪幾天失敗也要
       # 靠 commit 記下來）；要不要讓整個 job 變紅，留到最後一步決定。
       - name: Verify board cheap days with real airline prices
         id: verify
@@ -108,9 +108,9 @@ jobs:
               exit 1
             fi
           fi
-      # 驗證那步只有兩種情況會失敗：連續 3 次全部失敗（verify_airlines.FAIL_RUNS），或程式出錯
+      # 驗證那步只有兩種情況會失敗：連續 3 天全部失敗（verify_airlines.FAIL_DAYS），或程式出錯
       - name: Fail when verification keeps failing
         if: steps.verify.outcome == 'failure'
         run: |
-          echo "::error::便宜日驗證失敗：Scrape.do 連續 3 次全部失敗，或程式出錯（看上面驗證那步的 log）"
+          echo "::error::便宜日驗證失敗：Scrape.do 連續 3 天全部失敗，或程式出錯（看上面驗證那步的 log）"
           exit 1

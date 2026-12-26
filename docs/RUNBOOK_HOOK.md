@@ -273,7 +273,7 @@ google-flights2（RapidAPI，每月 150 次免費）查一次。查到同一家�
   - 502 或逾時：Scrape.do 那邊的問題，等它恢復就好。價格警報和每小時巡檢不靠它，不受影響。
   - 401 或點數用完：免費方案每月 1,000 點，看 §3f 的用量；金鑰失效就到 Scrape.do 後台重拿，貼到 repo 的
     secret `SCRAPEDO_KEY`。
-- 連續失敗幾次記在 `docs/verify-report.json` 的 `failed_runs`，查到一趟就歸零。
+- 哪幾天全部失敗記在 `docs/verify-report.json` 的 `failed_days`，查到一趟就清空；同一天手動多跑幾次只算一天。
 
 ## 3e. LINE 通知發給誰、什麼時候響（2026-11-10 起）
 

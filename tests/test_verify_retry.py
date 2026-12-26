@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,7 @@ DOWN = "HTTP 502: Please try again, and if the issue continues, contact support.
 TOKYO = {"origin": "TPE", "destination": "NRT", "depart_date": "2099-01-27", "return_date": "2099-02-02",
          "price": 12071, "kind": "cheap_day", "discount_pct": 18}
 OSAKA = {**TOKYO, "origin": "KHH", "destination": "KIX", "price": 9000}
+DAY = datetime(2099, 1, 5, 14, 30, tzinfo=timezone.utc)
 PAGE = {"best_flights": [{"flights": [{"flight_number": "GK 12"}], "price": 12500}]}
 
 
@@ -43,9 +45,10 @@ class Scrape:
 
 @pytest.fixture
 def verify(tmp_path, monkeypatch):
-    def run(*candidates):
+    def run(*candidates, day=0):
         monkeypatch.setattr(va, "pick_candidates", lambda store, data_path=None: list(candidates))
-        return va.run(str(tmp_path / "t.db"), report_path=str(tmp_path / "report.json"))
+        return va.run(str(tmp_path / "t.db"), report_path=str(tmp_path / "report.json"),
+                      now=DAY + timedelta(days=day))
     run.report = lambda: json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
     return run
 
@@ -91,34 +94,41 @@ def test_an_error_that_retrying_cannot_fix_is_not_retried(verify, monkeypatch):
 
 def test_only_three_bad_days_in_a_row_turn_the_workflow_red(verify, monkeypatch):
     Scrape(monkeypatch)
-    codes = [va.exit_code(verify(TOKYO)) for _ in range(4)]
-    assert codes == [0, 0, 1, 1] and verify.report()["failed_runs"] == 4
+    codes = [va.exit_code(verify(TOKYO, day=n)) for n in range(4)]
+    assert codes == [0, 0, 1, 1]
+    assert verify.report()["failed_days"] == ["2099-01-05", "2099-01-06", "2099-01-07", "2099-01-08"]
+
+
+def test_running_it_by_hand_again_on_the_same_day_counts_once(verify, monkeypatch):
+    Scrape(monkeypatch)
+    assert [va.exit_code(verify(TOKYO)) for _ in range(4)] == [0, 0, 0, 0]
+    assert verify.report()["failed_days"] == ["2099-01-05"]
 
 
 def test_a_good_day_or_a_partly_good_day_starts_the_count_again(verify, monkeypatch):
     Scrape(monkeypatch)
-    verify(TOKYO), verify(TOKYO)
+    verify(TOKYO), verify(TOKYO, day=1)
     Scrape(monkeypatch, PAGE, *[sd.ScrapeDoUnavailable(DOWN)] * 3)
-    out = verify(TOKYO, OSAKA)
-    assert (out["verified"], out["errors"], out["failed_runs"]) == (1, 1, 0)
+    out = verify(TOKYO, OSAKA, day=2)
+    assert (out["verified"], out["errors"], out["failed_days"]) == (1, 1, [])
     Scrape(monkeypatch)
-    assert va.exit_code(verify(TOKYO)) == 0
+    assert va.exit_code(verify(TOKYO, day=3)) == 0
 
 
 def test_a_day_with_nothing_to_check_neither_counts_nor_resets(verify, monkeypatch):
     Scrape(monkeypatch)
-    verify(TOKYO), verify(TOKYO)
-    quiet = verify()
-    assert quiet["failed_runs"] == 2 and va.exit_code(quiet) == 0
-    assert va.exit_code(verify(TOKYO)) == 1
-    assert va.exit_code(verify()) == 0                               # 沒查就不會再紅一次
+    verify(TOKYO), verify(TOKYO, day=1)
+    quiet = verify(day=2)
+    assert len(quiet["failed_days"]) == 2 and va.exit_code(quiet) == 0
+    assert va.exit_code(verify(TOKYO, day=3)) == 1
+    assert va.exit_code(verify(day=4)) == 0                          # 沒查就不會再紅一次
 
 
 def test_a_broken_or_old_report_file_counts_from_zero(verify, tmp_path, monkeypatch):
-    for text in ("", "[]", '{"summary": {}}', '{"failed_runs": "x"}'):
+    for text in ("", "[]", '{"summary": {}}', '{"failed_days": null}', '{"failed_days": 5}'):
         (tmp_path / "report.json").write_text(text, encoding="utf-8")
         Scrape(monkeypatch)
-        assert verify(TOKYO)["failed_runs"] == 1, text
+        assert verify(TOKYO)["failed_days"] == ["2099-01-05"], text
 
 
 # ---- 哪些錯誤值得再試 ------------------------------------------------------------------
