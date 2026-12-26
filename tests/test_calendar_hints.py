@@ -180,7 +180,63 @@ def test_a_failed_refresh_is_counted_and_changes_nothing(tmp_path):
     stats = g2.refresh_hints(st, NOW, fetcher=boom)
     assert stats["errors"] == 1 and st.api_usage_since(g2.PROVIDER, "2026-11-01") == 1
     assert st.conn.execute("SELECT COUNT(*) FROM calendar_hints").fetchone()[0] == 0
-    assert g2.refresh_hints(st, NOW, fetcher=lambda *a, **k: [])["errors"] == 1   # 空回應也算失敗
+    empty = Store(str(tmp_path / "empty.db"))
+    assert g2.refresh_hints(empty, NOW, fetcher=lambda *a, **k: [])["errors"] == 1   # 空回應也算失敗
+
+
+def _hourly(st, days, picker):
+    """每小時跑一輪，回傳 [(第幾小時, stats)]。"""
+    return [(h, g2.refresh_hints(st, NOW + timedelta(hours=h), fetcher=picker)) for h in range(days * 24)]
+
+
+def test_a_failing_picker_is_tried_about_once_a_day_and_recovers_by_itself(tmp_path):
+    """2026-12-24 起 getCalendarPicker 整個回「Something went wrong」：原本一天白查 3 次。"""
+    st = _store(tmp_path)
+    works = []
+
+    def picker(o, d, start, end, *, nights):
+        if not works:
+            raise g2.GFlights2Error("status false: Something went wrong")
+        return _full_window(start, end)
+
+    seen = _hourly(st, 10, picker)
+    tried = [h for h, s in seen if s["requests"]]
+    assert 10 <= len(tried) <= 11 and all(b - a >= g2.PICKER_RETRY_HOURS for a, b in zip(tried, tried[1:]))
+    assert {s["skipped"] for h, s in seen if not s["requests"]} == {"failing"}
+
+    works.append(True)                       # 修好了：試到一次成功就照平常的速度補完
+    back = NOW + timedelta(days=10)
+    again = [g2.refresh_hints(st, back + timedelta(hours=h), fetcher=picker) for h in range(72)]
+    assert sum(s["ok"] for s in again) == len(ch.ROUTES) * ch.WINDOWS
+    assert st.exhaustion(g2.PICKER) is None and again[-1]["skipped"] == "fresh"
+
+
+def test_one_broken_window_does_not_block_the_others(tmp_path):
+    st = _store(tmp_path)
+    broken = ch.ROUTES[0]
+    got = set()
+
+    def picker(o, d, start, end, *, nights):
+        if (o, d) == broken:
+            raise g2.GFlights2Error("status false: Something went wrong")
+        got.add((o, d, start[:7]))
+        return _full_window(start, end)
+
+    _hourly(st, 9, picker)
+    for route in ch.ROUTES[1:]:
+        assert len({w for w in got if w[:2] == route}) >= ch.WINDOWS, route
+
+
+def test_the_rest_after_a_failure_does_not_touch_alert_verification(tmp_path):
+    st = _store(tmp_path)
+
+    def boom(*a, **k):
+        raise g2.GFlights2Error("HTTP 500")
+
+    g2.refresh_hints(st, NOW, fetcher=boom)
+    later = NOW + timedelta(hours=1)
+    assert g2.refresh_hints(st, later, fetcher=boom)["skipped"] == "failing"
+    assert st.exhaustion(g2.PROVIDER) is None and g2.Verifier(st, later).left == g2.PER_RUN_MAX
 
 
 # ---- 線索價絕不變成價格 ------------------------------------------------------------
