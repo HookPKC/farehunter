@@ -58,7 +58,7 @@ def test_digest_lists_each_route_cheapest_google_direct_price_with_week_trend(tm
     st.conn.commit()
     text = dd.build(st, ROUTES, NOW)
     lines = text.splitlines()
-    assert lines[0] == "☀️ FareHunter 每日行情 11/22（日）"
+    assert lines[0] == "☀️ FareHunter 每日行情 11/22（日）" and "住 3–7 晚" in lines[1]
     m30, m35 = dd._md(_d(30)), dd._md(_d(35))
     assert lines[2] == f"✅ KHH-OKA 4,798　{m30}–{m35} 台灣虎航（上週 5,215，↓8%）"
     assert lines[3].startswith("TPE-NRT 8,218") and "樂桃" in lines[3] and "上週" not in lines[3]
@@ -70,7 +70,8 @@ def test_only_recent_google_direct_round_trips_in_the_stay_range_count(tmp_path)
     st = _store(tmp_path)
     _google(st, "KHH", "OKA", 30, 5, 3000, source="travelpayouts")    # 快取價（要寫「約」）不列
     _google(st, "KHH", "OKA", 30, 5, 3100, stops=1)                   # 轉機
-    _google(st, "KHH", "OKA", 30, 14, 3200)                           # 住 14 晚
+    _google(st, "KHH", "OKA", 30, 8, 3200)                            # 住 8 晚
+    _google(st, "KHH", "OKA", 31, 2, 3250)                            # 住 2 晚
     _google(st, "KHH", "OKA", 1, 3, 3300)                             # 明天出發，太近
     _google(st, "KHH", "OKA", 32, 5, 3400, hours_ago=24 * dd.LOOKBACK_DAYS + 1)   # 太舊
     _google(st, "KHH", "OKA", 30, 5, 6000)

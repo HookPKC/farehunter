@@ -20,7 +20,7 @@ from farehunter import official_fares                               # noqa: E402
 from farehunter import seasonal                                     # noqa: E402
 from farehunter import zenrows_flights as zr                        # noqa: E402
 import farehunter.runner as runner_mod                              # noqa: E402
-from farehunter.models import Offer                                 # noqa: E402
+from farehunter.models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS, Offer   # noqa: E402
 from farehunter.storage import Store                                # noqa: E402
 
 NOW = datetime(2026, 12, 25, 6, 17, tzinfo=timezone.utc)
@@ -187,7 +187,7 @@ def test_the_gap_count_is_what_the_seasonal_rule_sees(st):
     just_after = (NOW + timedelta(seconds=1)).isoformat(timespec="seconds")
     for i, day in enumerate(days):
         want = st.recent_trip_prices(*OKA, (day - timedelta(days=14)).isoformat(), (day + timedelta(days=14)).isoformat(),
-                                     _at(days=14), just_after, 2, 10)
+                                     _at(days=14), just_after, MIN_STAY_NIGHTS, MAX_STAY_NIGHTS)
         assert counts[i] == len(want), day
 
 

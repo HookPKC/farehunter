@@ -118,6 +118,15 @@ def test_the_season_uses_the_latest_price_of_each_comparable_trip(tmp_path):
     assert sorted(got) == [9700.0, 10000.0, 11000.0]
 
 
+def test_the_season_only_compares_trips_people_would_take(tmp_path):
+    """同期行情跟通知用同一個晚數範圍：住 2 晚、8 晚的便宜票不能把「平常價」拉低。"""
+    st = Store(str(tmp_path / "p.db"))
+    for nights in (2, 3, 7, 8):
+        _google(st, "KIX", _d(30 + nights), _d(30 + 2 * nights), 1000.0 * nights, at=_at(days=1))
+    got = seasonal.recent(st, CFG["routes"][0], NOW, seasonal.Rule(**RULE), *seasonal.season(_d(35), seasonal.Rule()))
+    assert sorted(p for _, p in got) == [3000.0, 7000.0]
+
+
 def test_departures_that_were_too_close_when_checked_do_not_count(tmp_path):
     st = Store(str(tmp_path / "p.db"))
     _google(st, "KIX", _d(1), _d(6), 5000.0, at=_at(hours=1))               # 查的時候明天就出發
@@ -309,7 +318,7 @@ def test_official_fares_fill_in_when_google_checked_too_few_trips(tmp_path, monk
     (offer, verdict, state), = _run(st, monkeypatch, legs=_legs())
     assert verdict.reason == seasonal.REASON and state.state == "verified"
     assert verdict.detail == ("同期低價：8,900 TWD，比前後 14 天出發的平常價約 12,000 便宜 26%"
-                              "（比過 261 組不同日期的官網估價）")
+                              "（比過 145 組不同日期的官網估價）")
 
 
 def test_google_prices_win_whenever_there_are_enough_of_them(tmp_path, monkeypatch):
@@ -339,17 +348,19 @@ def test_the_official_yardstick_is_stricter_in_all_three_ways():
     assert limit([8200.0] * 5 + [8600.0] * 10 + usual) == 8600  # 還要在最便宜的 5% 以內（215 種裡的第 10 名）
     assert limit([20000.0] * 200) == 10000                      # 也不超過固定門檻的 1.25 倍
     assert limit(usual, base=9500) is None                      # 不比固定門檻高就不用
-    assert limit([12000.0] * 29) is None and limit([12000.0] * 30) == 9000    # 至少 30 種組合
+    assert limit([12000.0] * 14) is None and limit([12000.0] * 15) == 9000    # 至少 15 種組合
 
 
 def test_the_official_season_covers_the_same_trips_as_the_google_one():
-    """同期＝出發日前後 14 天、住 2–10 晚；兩天內出發的不算。"""
+    """同期＝出發日前後 14 天、住 3–7 晚；兩天內出發的不算。"""
     route, rule = CFG["routes"][0], seasonal.Rule(**RULE)
     legs = _legs({21: 100.0, 22: 200.0, 50: 300.0, 51: 400.0}, days=range(0, 70))
     got = seasonal.official_season(legs, route, _d(36), NOW, rule)
-    assert len(got) == 29 * 9 and 6200.0 in got and 6300.0 in got and 6100.0 not in got and 6400.0 not in got
+    assert len(got) == 29 * 5 and 6200.0 in got and 6300.0 in got and 6100.0 not in got and 6400.0 not in got
     near = seasonal.official_season(_legs({1: 100.0, 2: 200.0}, days=range(0, 30)), route, _d(5), NOW, rule)
-    assert 6200.0 in near and 6100.0 not in near and len(near) == (19 - 2 + 1) * 9
+    assert 6200.0 in near and 6100.0 not in near and len(near) == (19 - 2 + 1) * 5
+    returns = {("KHH", "KIX", _d(30)): 1000.0, **{("KIX", "KHH", _d(30 + n)): 100.0 * n for n in (2, 3, 7, 8)}}
+    assert seasonal.official_season(returns, route, _d(36), NOW, rule) == [1300.0, 1700.0]          # 3 和 7 晚
     assert seasonal.official_season({}, route, _d(36), NOW, rule) == []
     only_out = {k: v for k, v in legs.items() if k[0] == "KHH"}
     assert seasonal.official_season(only_out, route, _d(36), NOW, rule) == []
