@@ -29,6 +29,8 @@ defaults:
   # 發（只看 Google 實價，所以都是已驗證）：在最便宜的 quantile 以內、不超過中位數 × below_median、
   # 不超過固定門檻 × max_ratio。同期不到 min_samples 趟就不判斷；每條線每天最多 per_route_daily 則。
   # 固定門檻以下的照舊通知，不受這裡影響。要關掉寫 seasonal: false。
+  # 同期不到 min_samples 趟的日子（約四分之一）改拿官網（虎航、捷星）每天的票價當行情，標準更嚴：最便宜 5% 以內、
+  # 不超過中位數 × 0.75（seasonal.Rule 的 official_quantile／official_below_median／official_min，可以寫在這裡蓋掉）。
   seasonal:
     quantile: 0.10
     below_median: 0.88

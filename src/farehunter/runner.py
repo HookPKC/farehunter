@@ -171,7 +171,7 @@ SWEEP_ALERT_MIN_LEAD_DAYS = 2
 EXTERNAL_PROVIDERS = ("serpapi", "scrapedo")
 
 
-def _sweep_alerts(store, cfg, now, line_budget) -> int:
+def _sweep_alerts(store, cfg, now, line_budget, legs=None) -> int:
     """巡檢查到的直飛實價夠便宜就發警報（只限 config 開了 sweep_alerts 的航線）。
 
     警報原本只從 Aviasales 快取價觸發，Google 實價只拿來驗證；巡檢自己查到的低價只進資料庫
@@ -216,7 +216,7 @@ def _sweep_alerts(store, cfg, now, line_budget) -> int:
         route = routes[trip[:2]]
         threshold = route["absolute_threshold"]
         if r["price"] > threshold:
-            hit = _seasonal_hit(store, route, trip, r, seen_at)
+            hit = _seasonal_hit(store, route, trip, r, seen_at, legs)
             if hit is not None:
                 in_season.append((*hit, trip, r, seen_at))
             continue
@@ -239,19 +239,22 @@ def _sweep_alerts(store, cfg, now, line_budget) -> int:
     return sent_count
 
 
-def _seasonal_hit(store, route: dict, trip: tuple, r, seen_at: datetime):
+def _seasonal_hit(store, route: dict, trip: tuple, r, seen_at: datetime, legs=None):
     """高於固定門檻的實價是不是同期低價（ADR 0006）。是 → (價格／同期中位數, Verdict, 每天上限)；
-    不是、沒開或同期資料不夠 → None。同期行情只用這一筆被查到之前的價格。"""
+    不是、沒開或同期資料不夠 → None。同期行情只用這一筆被查到之前的價格；查過的趟數不夠時用 legs
+    （官網單程價，本輪抓的）估。"""
     rule = seasonal.rule_from(route)
     if rule is None:
         return None
-    level = seasonal.level(store, route, trip[2], seen_at, rule)
+    level = seasonal.level(store, route, trip[2], seen_at, rule, legs)
     if level is None or r["price"] > level.limit:
         return None
     ratio = r["price"] / level.median
+    usual, among = ((f"官網估價中位數約 {round(level.median, -2):,.0f}", f"{level.samples} 種日期組合")
+                    if level.official else (f"中位數 {level.median:,.0f}", f"{level.samples} 趟"))
     verdict = Verdict(True, seasonal.REASON,
                       f"同期低價：{r['price']:,.0f} {r['currency']}，比出發日前後 {rule.window_days} 天的"
-                      f"中位數 {level.median:,.0f} 低 {(1 - ratio) * 100:.0f}%（共比 {level.samples} 趟）")
+                      f"{usual} 低 {(1 - ratio) * 100:.0f}%（共比 {among}）")
     return ratio, verdict, rule.per_route_daily
 
 
@@ -691,7 +694,8 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
                 log.exception("官網線索意外失敗，本輪略過")
         # 多久重查、先查哪些（ADR 0007，sweep_plan）：各家巡檢共用一份，前一家查過的後一家就知道。
         plan = sweep_plan.SweepPlan(
-            store, now, legs=legs, limits=sweep_plan.Limits(store, now, [{**defaults, **r} for r in cfg["routes"]]))
+            store, now, legs=legs,
+            limits=sweep_plan.Limits(store, now, [{**defaults, **r} for r in cfg["routes"]], legs))
         if verifier is not None:
             verifier.hint_caps = hint_caps
             verifier.official_hints = official_hints
@@ -765,7 +769,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
         # 不 commit，記下的警報會消失、下一輪重發，所以不跑。
         if not all_searches_failed(summary):
             try:
-                n = _sweep_alerts(store, cfg, now, line_budget)
+                n = _sweep_alerts(store, cfg, now, line_budget, legs)
                 summary["sweep_alerts"] = n
                 summary["alerts"] += n
             except Exception:

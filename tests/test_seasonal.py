@@ -50,12 +50,12 @@ def _season(st, prices, dest="KIX", first=30):
         _google(st, dest, _d(first + i), _d(first + i + 5), p, at=_at(days=3))
 
 
-def _run(st, monkeypatch, cfg=CFG, now=NOW):
+def _run(st, monkeypatch, cfg=CFG, now=NOW, legs=None):
     sent = []
     monkeypatch.setattr(runner_mod, "notify",
                         lambda o, v, s, **k: sent.append((o, v, s)) or ["telegram"])
     monkeypatch.setattr(runner_mod, "channels_configured", lambda: True)
-    runner_mod._sweep_alerts(st, cfg, now, line_budget=None)
+    runner_mod._sweep_alerts(st, cfg, now, line_budget=None, legs=legs)
     return sent
 
 
@@ -283,3 +283,102 @@ def test_the_runner_applies_the_ceiling_to_cache_prices(tmp_path, monkeypatch):
     for name, (price, extra, want) in cases.items():
         (tmp_path / name).mkdir()
         assert _run_cache(tmp_path / name, monkeypatch, price, extra) == want, name
+
+
+# ---- Google 查過的不夠時，用官網每天的票價當同期行情（2026-12-27） ----------------------------
+
+def _legs(cheap=None, *, dest="KIX", days=range(15, 56), one_way=6000.0):
+    """官網估價：days 每天都有票，去回各 one_way（來回 12,000）；cheap＝{第幾天: 去程價}。"""
+    legs = {("KHH", dest, _d(n)): one_way for n in days}
+    legs.update({(dest, "KHH", _d(n)): one_way for n in range(min(days), max(days) + 11)})
+    legs.update({("KHH", dest, _d(n)): p for n, p in (cheap or {}).items()})
+    return legs
+
+
+def test_official_fares_fill_in_when_google_checked_too_few_trips(tmp_path, monkeypatch):
+    """四月出發的日子 Google 只查過幾趟，湊不滿 10 趟；官網每天都有票價，看得出 8,900 比平常便宜很多。"""
+    for price, legs, sent in ((8900, _legs(), 1), (8900, None, 0), (9100, _legs(), 0)):
+        st = Store(str(tmp_path / f"{price}{bool(legs)}.db"))
+        _season(st, [11000.0] * 9)
+        _google(st, "KIX", _d(36), _d(41), price)
+        got = _run(st, monkeypatch, legs=legs)
+        assert len(got) == sent, (price, bool(legs))           # 9,000＝官網中位數 12,000 的 75%
+    st = Store(str(tmp_path / "text.db"))
+    _google(st, "KIX", _d(36), _d(41), 8900)
+    (offer, verdict, state), = _run(st, monkeypatch, legs=_legs())
+    assert verdict.reason == seasonal.REASON and state.state == "verified"
+    assert verdict.detail == ("同期低價：8,900 TWD，比出發日前後 14 天的官網估價中位數約 12,000 低 26%"
+                              "（共比 261 種日期組合）")
+
+
+def test_google_prices_win_whenever_there_are_enough_of_them(tmp_path, monkeypatch):
+    """夠 10 趟就只看 Google 查過的：不管官網看起來多便宜或多貴，結果都跟以前一樣。"""
+    def never():
+        raise AssertionError("樣本夠了，不該去算官網")
+
+    rule = seasonal.Rule(**RULE)
+    assert seasonal.threshold(SEASON, 8000, rule, never) == seasonal.threshold(SEASON, 8000, rule)
+    assert seasonal.threshold([7000.0] * 10, 8000, rule, never) is None       # 固定門檻已經會通知，也不用官網
+    st = Store(str(tmp_path / "t.db"))
+    _season(st, SEASON)
+    _google(st, "KIX", _d(36), _d(41), 9500)                                   # 同期最便宜一成是 9,100
+    assert _run(st, monkeypatch, legs=_legs(one_way=9000.0)) == []
+
+
+def test_the_official_yardstick_is_stricter_in_all_three_ways():
+    rule = seasonal.Rule(**RULE)
+
+    def limit(prices, base=8000):
+        got = seasonal.threshold([], base, rule, lambda: prices)
+        assert got is None or (got.official and got.samples == len(prices))
+        return got and got.limit
+
+    usual = [12000.0] * 200
+    assert limit(usual) == 9000                                 # 低 25% 才算（Google 樣本夠時是 12%）
+    assert limit([8200.0] * 5 + [8600.0] * 10 + usual) == 8600  # 還要在最便宜的 5% 以內（215 種裡的第 10 名）
+    assert limit([20000.0] * 200) == 10000                      # 也不超過固定門檻的 1.25 倍
+    assert limit(usual, base=9500) is None                      # 不比固定門檻高就不用
+    assert limit([12000.0] * 29) is None and limit([12000.0] * 30) == 9000    # 至少 30 種組合
+
+
+def test_the_official_season_covers_the_same_trips_as_the_google_one():
+    """同期＝出發日前後 14 天、住 2–10 晚；兩天內出發的不算。"""
+    route, rule = CFG["routes"][0], seasonal.Rule(**RULE)
+    legs = _legs({21: 100.0, 22: 200.0, 50: 300.0, 51: 400.0}, days=range(0, 70))
+    got = seasonal.official_season(legs, route, _d(36), NOW, rule)
+    assert len(got) == 29 * 9 and 6200.0 in got and 6300.0 in got and 6100.0 not in got and 6400.0 not in got
+    near = seasonal.official_season(_legs({1: 100.0, 2: 200.0}, days=range(0, 30)), route, _d(5), NOW, rule)
+    assert 6200.0 in near and 6100.0 not in near and len(near) == (19 - 2 + 1) * 9
+    assert seasonal.official_season({}, route, _d(36), NOW, rule) == []
+    only_out = {k: v for k, v in legs.items() if k[0] == "KHH"}
+    assert seasonal.official_season(only_out, route, _d(36), NOW, rule) == []
+
+
+def test_a_whole_run_judges_with_this_hours_official_fares(tmp_path, monkeypatch):
+    """整輪跑一次：本輪抓的官網票價同時交給警報和巡檢排程。"""
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("defaults:\n  currency: twd\n  months_ahead: 1\n  pause_seconds: 0\n  seasonal: true\n"
+                   "routes:\n  - {origin: KHH, destination: CTS, absolute_threshold: 12000, sweep_alerts: true}\n",
+                   encoding="utf-8")
+    fares = {k: p - 1250 for k, p in _legs(dest="CTS", one_way=10000.0).items()}          # 官網是未稅價
+    monkeypatch.setattr(runner_mod, "TravelpayoutsClient",
+                        type("C", (), {"__init__": lambda s, *a, **k: None, "search_month": lambda s, *a, **k: {}}))
+    monkeypatch.setattr(runner_mod, "parse_offers",
+                        lambda *a, **k: [Offer("KHH", "CTS", _d(50), _d(55), 29999.0, "TWD", "IT", 0, "100")])
+    monkeypatch.setattr(runner_mod.tigerair_calendar, "collect", lambda *a: (fares, {}))
+    monkeypatch.setattr(runner_mod, "channels_configured", lambda: True)
+    sent, near = [], []
+    monkeypatch.setattr(runner_mod, "notify", lambda o, v, s, **k: sent.append((o.price, v.detail)) or ["telegram"])
+
+    def sweep(self, *a):
+        near.append(self.plan.limits.ratio("KHH", "CTS", _d(36), 15000))
+        _google(self.store, "CTS", _d(36), _d(41), 14900)
+
+    monkeypatch.setattr(runner_mod.brightdata, "configured", lambda: True)
+    monkeypatch.setattr(runner_mod.brightdata.Verifier, "_allowance", lambda s: 0)
+    monkeypatch.setattr(runner_mod.brightdata.Verifier, "sweep", sweep)
+    monkeypatch.setenv("FAREHUNTER_FORCE", "1")
+    runner_mod.run(str(cfg), str(tmp_path / "prices.db"), now=NOW)
+    assert [p for p, _ in sent] == [14900] and "官網估價中位數約 20,000 低 26%" in sent[0][1]
+    assert near == [1.0]                                       # 巡檢的「接近門檻」用同一條線（15,000）
+

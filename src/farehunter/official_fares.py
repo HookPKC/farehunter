@@ -3,7 +3,8 @@
 來源是虎航（tigerair_calendar，未稅）和捷星（jetstar_calendar，含稅）。兩家先換成同一把尺——估計的含稅實價
 ——同一天取便宜的那家；去程和回程可以是不同家，Google 也會這樣組。
 
-**估價只決定先查哪幾天**：不寫進價格資料、不顯示、不發警報，查到 Google 直飛實價才算數。
+**估價只決定先查哪幾天，以及同期樣本不足時當「平常價」用**（seasonal）：不寫進價格資料，本身不發警報，
+查到 Google 直飛實價才算數。
 """
 from __future__ import annotations
 
@@ -35,6 +36,21 @@ def total(legs: dict, origin: str, dest: str, depart: str, ret: str) -> float | 
     """這一趟官網去回加總的估價；哪一段沒有票價就 None。"""
     out, back = legs.get((origin, dest, depart)), legs.get((dest, origin, ret))
     return None if out is None or back is None else out + back
+
+
+def totals(legs: dict, origin: str, dest: str, first: str, last: str) -> list[float]:
+    """出發日在 [first, last]、住 MIN_STAY_NIGHTS～MAX_STAY_NIGHTS 晚的每一種去回組合的估價；沒有票價的
+    日子略過。同期低價在 Google 查過的趟數不夠時拿它當行情（seasonal）。"""
+    out, day, end = [], date.fromisoformat(first), date.fromisoformat(last)
+    while day <= end:
+        go = legs.get((origin, dest, day.isoformat()))
+        if go is not None:
+            for n in range(MIN_STAY_NIGHTS, MAX_STAY_NIGHTS + 1):
+                back = legs.get((dest, origin, (day + timedelta(days=n)).isoformat()))
+                if back is not None:
+                    out.append(go + back)
+        day += timedelta(days=1)
+    return out
 
 
 def pairs(legs: dict, origin: str, dest: str, *, earliest: str, cap: float | None = None,
