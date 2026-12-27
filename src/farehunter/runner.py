@@ -28,6 +28,7 @@ from . import seasonal
 from . import sweep_plan
 from . import jetstar_calendar
 from . import official_fares
+from . import other_dates
 from . import tigerair_calendar
 from . import daily_digest
 from . import gap_fill
@@ -222,7 +223,7 @@ def _sweep_alerts(store, cfg, now, line_budget, legs=None) -> int:
             continue
         verdict = Verdict(True, "absolute",
                           f"{r['price']:,.0f} {r['currency']} <= 門檻 {threshold:,.0f}")
-        if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget):
+        if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget, legs):
             log.info("巡檢警報：%s→%s %s~%s %s %.0f（門檻 %.0f）",
                      *trip, r["carriers"], r["price"], threshold)
             sent_count += 1
@@ -232,7 +233,7 @@ def _sweep_alerts(store, cfg, now, line_budget, legs=None) -> int:
     for ratio, verdict, daily_max, trip, r, seen_at in sorted(in_season, key=lambda h: h[0]):
         if store.alerts_by_reason_since(*trip[:2], seasonal.REASON, since_midnight) >= daily_max:
             continue
-        if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget):
+        if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget, legs):
             log.info("同期低價警報：%s→%s %s~%s %s %.0f（同期中位數的 %.0f%%）",
                      *trip, r["carriers"], r["price"], ratio * 100)
             sent_count += 1
@@ -250,17 +251,28 @@ def _seasonal_hit(store, route: dict, trip: tuple, r, seen_at: datetime, legs=No
     if level is None or r["price"] > level.limit:
         return None
     ratio = r["price"] / level.median
-    usual, among = ((f"官網估價中位數約 {round(level.median, -2):,.0f}", f"{level.samples} 種日期組合")
-                    if level.official else (f"中位數 {level.median:,.0f}", f"{level.samples} 趟"))
+    # 平常價＝中位數。原本寫「共比 35 趟」，使用者看不出是什麼、以為樣本變少了（2026-12-27）
+    usual, among = ((f"約 {round(level.median, -2):,.0f}", "官網估價") if level.official
+                    else (f" {level.median:,.0f}", " Google 實價"))
     verdict = Verdict(True, seasonal.REASON,
-                      f"同期低價：{r['price']:,.0f} {r['currency']}，比出發日前後 {rule.window_days} 天的"
-                      f"{usual} 低 {(1 - ratio) * 100:.0f}%（共比 {among}）")
+                      f"同期低價：{r['price']:,.0f} {r['currency']}，比前後 {rule.window_days} 天出發的平常價"
+                      f"{usual} 便宜 {(1 - ratio) * 100:.0f}%（比過 {level.samples} 組不同日期的{among}）")
     return ratio, verdict, rule.per_route_daily
 
 
+def _other_dates(store, legs, now: datetime, trip: tuple, price: float) -> list:
+    """通知最後列的「同價位的其他日期」。只是加分項：算不出來就不列，通知照發。"""
+    try:
+        return other_dates.find(store, legs or {}, now, *trip, price)
+    except Exception:
+        log.exception("同價位的其他日期算不出來，通知照發: %s→%s %s", *trip[:3])
+        return []
+
+
 def _send_sweep_alert(store, trip: tuple, r, seen_at: datetime, now: datetime,
-                      verdict: Verdict, line_budget) -> bool:
-    """發一則巡檢警報並記下；去重擋下、沒送出去都回 False。seen_at＝這個實價被查到的時間。"""
+                      verdict: Verdict, line_budget, legs=None) -> bool:
+    """發一則巡檢警報並記下；去重擋下、沒送出去都回 False。seen_at＝這個實價被查到的時間；
+    legs＝本輪的官網單程價（列「同價位的其他日期」用）。"""
     o, d, dep, ret = trip
     offer = Offer(origin=o, destination=d, depart_date=dep, return_date=ret,
                   price=r["price"], currency=r["currency"], carriers=r["carriers"],
@@ -274,7 +286,8 @@ def _send_sweep_alert(store, trip: tuple, r, seen_at: datetime, now: datetime,
     if (_already_alerted(store, offer, pstate, verdict, csig)
             or _same_departure_no_news(store, offer, pstate, verdict)):
         return False
-    sent = notify(offer, verdict, pstate, line_budget=line_budget)
+    sent = notify(offer, verdict, pstate, line_budget=line_budget,
+                  others=_other_dates(store, legs, now, trip, offer.price))
     if not sent and channels_configured():
         log.error("巡檢警報發送失敗，下一輪巡檢查到時再發: %s→%s %s", o, d, dep)
         store.note_notify_failure()
