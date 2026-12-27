@@ -43,9 +43,9 @@ OFFICIAL, NEAR_LIMIT, PICKER, BOARD, CACHE, QUIET = "官網", "接近門檻", "P
 class Limits:
     """每條線、每個出發日現在的通知門檻（固定門檻和同期低價取高的）。同一輪只算一次。"""
 
-    def __init__(self, store, now: datetime, routes: list[dict]):
-        """routes：合併過 defaults 的航線設定（config.yaml）。"""
-        self.store, self.now, self._memo, self._trips = store, now, {}, {}
+    def __init__(self, store, now: datetime, routes: list[dict], legs: dict | None = None):
+        """routes：合併過 defaults 的航線設定（config.yaml）；legs：官網單程價（同期樣本不足時用）。"""
+        self.store, self.now, self.legs, self._memo, self._trips = store, now, legs or {}, {}, {}
         self.routes = {(r["origin"], r["destination"]): r for r in routes if r.get("absolute_threshold")}
 
     def ratio(self, o: str, d: str, dep: str, price: float) -> float | None:
@@ -67,8 +67,9 @@ class Limits:
                 if (o, d) not in self._trips:
                     self._trips[(o, d)] = seasonal.recent(self.store, route, self.now, rule, "0000", "9999")
                 first, last = seasonal.season(dep, rule)
-                level = seasonal.threshold([p for day, p in self._trips[(o, d)] if first <= day <= last],
-                                           route["absolute_threshold"], rule)
+                level = seasonal.threshold(
+                    [p for day, p in self._trips[(o, d)] if first <= day <= last], route["absolute_threshold"], rule,
+                    lambda: seasonal.official_season(self.legs, route, dep, self.now, rule))
             self._memo[key] = level.limit if level else None
         return self._memo[key]
 

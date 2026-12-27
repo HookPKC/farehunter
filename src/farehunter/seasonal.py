@@ -13,6 +13,10 @@
   （使用者：不用特別找連假，越便宜越好）。
 固定門檻仍然有效：低於它照舊通知；這裡只補「高於固定門檻、但以同期來說便宜」的那一段。
 
+**Google 查過的不到 min_samples 趟時**（2026-12-27，約四分之一的出發日）：改拿官網（虎航、捷星）每天票價湊出來的
+每一種去回組合當同期行情，標準更嚴——最便宜的 official_quantile 以內、便宜 25% 以上。樣本夠的日子不用官網：
+那是「隨便挑一天」的平常價，比我們專挑便宜日子查到的高很多，換過去通知會多七成，多半是天天都有的價格。
+
 runner._sweep_alerts 拿它發通知，sweep_plan 拿它決定哪幾趟接近門檻、該常查。比的是 Google 直飛實價，不是快取價。
 """
 from __future__ import annotations
@@ -21,6 +25,7 @@ import logging
 from dataclasses import dataclass, fields
 from datetime import date, datetime, timedelta
 
+from . import official_fares
 from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS
 
 log = logging.getLogger(__name__)
@@ -38,6 +43,9 @@ class Rule:
     lookback_days: int = 14      # 用最近幾天查到的價格
     min_samples: int = 10        # 同期不到這麼多趟就不判斷
     per_route_daily: int = 1     # 每條線每天（台灣日期）最多幾則同期低價
+    official_min: int = 30               # 官網湊不到這麼多種去回組合就不判斷
+    official_quantile: float = 0.05      # 用官網當行情時：最便宜的這個比例
+    official_below_median: float = 0.75  # 用官網當行情時：價格 ≤ 中位數 × 這個比例
 
 
 @dataclass(frozen=True)
@@ -45,6 +53,7 @@ class Threshold:
     limit: float                 # 價格 ≤ limit 才算同期低價
     median: float
     samples: int
+    official: bool = False       # 行情是官網估價（median 也是估的），不是 Google 查到的
 
 
 def rule_from(route_cfg: dict) -> Rule | None:
@@ -63,21 +72,27 @@ def rule_from(route_cfg: dict) -> Rule | None:
     return Rule(**{k: v for k, v in raw.items() if k in known})
 
 
-def threshold(prices: list[float], base: float, rule: Rule) -> Threshold | None:
-    """prices＝同期各趟最新的實價（storage.recent_trip_prices）；base＝該線固定門檻。
+def _strictest(prices: list[float], base: float, rule: Rule, quantile: float, below: float,
+               official: bool) -> Threshold | None:
+    n, ordered = len(prices), sorted(prices)
+    cheapest = ordered[max(0, int(quantile * n) - 1)]
+    median = ordered[n // 2]
+    limit = min(base * rule.max_ratio, cheapest, median * below)
+    return Threshold(limit, median, n, official) if limit > base else None
+
+
+def threshold(prices: list[float], base: float, rule: Rule, official=lambda: ()) -> Threshold | None:
+    """prices＝同期各趟最新的 Google 實價（storage.recent_trips）；base＝該線固定門檻；official＝prices 不夠時
+    才會呼叫，回傳同期每一種去回組合的官網估價。
 
     回 None：樣本不足，或算出來沒有比固定門檻高（那一段固定門檻已經會通知）。
     """
-    n = len(prices)
-    if n < rule.min_samples:
+    if len(prices) >= rule.min_samples:
+        return _strictest(prices, base, rule, rule.quantile, rule.below_median, False)
+    guess = official()
+    if len(guess) < rule.official_min:
         return None
-    ordered = sorted(prices)
-    cheapest = ordered[max(0, int(rule.quantile * n) - 1)]
-    median = ordered[n // 2]
-    limit = min(base * rule.max_ratio, cheapest, median * rule.below_median)
-    if limit <= base:
-        return None
-    return Threshold(limit=limit, median=median, samples=n)
+    return _strictest(guess, base, rule, rule.official_quantile, rule.official_below_median, True)
 
 
 def season(dep: str, rule: Rule) -> tuple[str, str]:
@@ -94,7 +109,16 @@ def recent(store, route: dict, seen_at: datetime, rule: Rule, first: str, last: 
         seen_at.isoformat(timespec="seconds"), MIN_STAY_NIGHTS, MAX_STAY_NIGHTS)
 
 
-def level(store, route: dict, dep: str, seen_at: datetime, rule: Rule) -> Threshold | None:
-    """出發日 dep 在 seen_at 當下的同期低價門檻（不含 seen_at 那一刻查到的價格）。route＝航線設定。"""
+def official_season(legs: dict, route: dict, dep: str, seen_at: datetime, rule: Rule) -> list[float]:
+    """出發日 dep 同期每一種去回組合的官網估價。太近的出發日不算（跟 recent 一樣，至少 2 天後）。"""
+    first, last = season(dep, rule)
+    earliest = (seen_at.date() + timedelta(days=official_fares.MIN_LEAD_DAYS)).isoformat()
+    return official_fares.totals(legs, route["origin"], route["destination"], max(first, earliest), last)
+
+
+def level(store, route: dict, dep: str, seen_at: datetime, rule: Rule, legs: dict | None = None) -> Threshold | None:
+    """出發日 dep 在 seen_at 當下的同期低價門檻（不含 seen_at 那一刻查到的價格）。route＝航線設定；
+    legs＝官網單程價（official_fares.estimate 的結果），沒給就只看 Google 查過的。"""
     prices = [p for _, p in recent(store, route, seen_at, rule, *season(dep, rule))]
-    return threshold(prices, route["absolute_threshold"], rule)
+    return threshold(prices, route["absolute_threshold"], rule,
+                     lambda: official_season(legs or {}, route, dep, seen_at, rule))

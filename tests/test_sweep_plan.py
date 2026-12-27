@@ -209,6 +209,20 @@ def test_limits_agree_with_the_rule_that_sends_alerts(st):
     assert limits.ratio("KHH", "NGO", _d(20), 5400) is None
 
 
+def test_limits_agree_with_the_alerts_where_official_fares_fill_in(st):
+    """樣本不足、改用官網判斷的日子，「接近門檻」也要照同一條線算，才會常查那幾趟。"""
+    for n in range(5, 16):
+        _saw(st, n, n + 5, 5600 + 40 * n, days=2)              # 前段 Google 查過 11 趟，後段沒有
+    legs = {(*OKA, _d(n)): 3500.0 + 20 * n for n in range(3, 90)}
+    legs.update({("OKA", "KHH", _d(n)): 4000.0 for n in range(3, 100)})
+    limits, rule, filled = sp.Limits(st, NOW, [ROUTE], legs), seasonal.rule_from(ROUTE), 0
+    for n in range(5, 80):
+        level = seasonal.level(st, ROUTE, _d(n), NOW, rule, legs)
+        filled += bool(level and level.official)
+        assert limits.ratio(*OKA, _d(n), 7000) == pytest.approx(7000 / max(5000, level.limit if level else 0)), n
+    assert 40 < filled < 75
+
+
 # ---- 先查哪些 ----------------------------------------------------------------------
 
 def test_the_queue_goes_from_most_to_least_promising(st):
