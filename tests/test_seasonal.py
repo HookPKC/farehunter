@@ -13,6 +13,7 @@ from farehunter import seasonal                                     # noqa: E402
 from farehunter.analyzer import evaluate                            # noqa: E402
 from farehunter.models import Offer                                 # noqa: E402
 from farehunter.notify import format_alert                          # noqa: E402
+from farehunter.other_dates import OtherDate                        # noqa: E402
 from farehunter.storage import Store                                # noqa: E402
 
 # 台灣中午：前後一小時都在同一個台灣日期，「每天幾則」的測試才不會隨執行時間變
@@ -134,7 +135,7 @@ def test_cheap_for_its_season_is_sent_although_it_is_above_the_fixed_threshold(t
     assert _what(sent) == [("KIX", _d(40), 8944.0, "seasonal")]
     offer, verdict, state = sent[0]
     assert state.state == "verified"
-    assert "觸發: 同期低價：8,944 TWD，比出發日前後 14 天的中位數 11,000 低 19%（共比 12 趟）" in \
+    assert "觸發: 同期低價：8,944 TWD，比前後 14 天出發的平常價 11,000 便宜 19%（比過 12 組不同日期的 Google 實價）" in \
         format_alert(offer, verdict, state)
     assert [tuple(r) for r in st.conn.execute("SELECT price, reason, price_status FROM alerts")] == \
         [(8944.0, "seasonal", "verified")]
@@ -307,8 +308,8 @@ def test_official_fares_fill_in_when_google_checked_too_few_trips(tmp_path, monk
     _google(st, "KIX", _d(36), _d(41), 8900)
     (offer, verdict, state), = _run(st, monkeypatch, legs=_legs())
     assert verdict.reason == seasonal.REASON and state.state == "verified"
-    assert verdict.detail == ("同期低價：8,900 TWD，比出發日前後 14 天的官網估價中位數約 12,000 低 26%"
-                              "（共比 261 種日期組合）")
+    assert verdict.detail == ("同期低價：8,900 TWD，比前後 14 天出發的平常價約 12,000 便宜 26%"
+                              "（比過 261 組不同日期的官網估價）")
 
 
 def test_google_prices_win_whenever_there_are_enough_of_them(tmp_path, monkeypatch):
@@ -360,7 +361,8 @@ def test_a_whole_run_judges_with_this_hours_official_fares(tmp_path, monkeypatch
     cfg.write_text("defaults:\n  currency: twd\n  months_ahead: 1\n  pause_seconds: 0\n  seasonal: true\n"
                    "routes:\n  - {origin: KHH, destination: CTS, absolute_threshold: 12000, sweep_alerts: true}\n",
                    encoding="utf-8")
-    fares = {k: p - 1250 for k, p in _legs(dest="CTS", one_way=10000.0).items()}          # 官網是未稅價
+    legs = _legs({16: 5000.0}, dest="CTS", one_way=10000.0)                                # 第 16 天去程特價
+    fares = {k: p - 1250 for k, p in legs.items()}                                        # 官網是未稅價
     monkeypatch.setattr(runner_mod, "TravelpayoutsClient",
                         type("C", (), {"__init__": lambda s, *a, **k: None, "search_month": lambda s, *a, **k: {}}))
     monkeypatch.setattr(runner_mod, "parse_offers",
@@ -368,7 +370,8 @@ def test_a_whole_run_judges_with_this_hours_official_fares(tmp_path, monkeypatch
     monkeypatch.setattr(runner_mod.tigerair_calendar, "collect", lambda *a: (fares, {}))
     monkeypatch.setattr(runner_mod, "channels_configured", lambda: True)
     sent, near = [], []
-    monkeypatch.setattr(runner_mod, "notify", lambda o, v, s, **k: sent.append((o.price, v.detail)) or ["telegram"])
+    monkeypatch.setattr(runner_mod, "notify",
+                        lambda o, v, s, **k: sent.append((o.price, v.detail, k["others"])) or ["telegram"])
 
     def sweep(self, *a):
         near.append(self.plan.limits.ratio("KHH", "CTS", _d(36), 15000))
@@ -379,6 +382,7 @@ def test_a_whole_run_judges_with_this_hours_official_fares(tmp_path, monkeypatch
     monkeypatch.setattr(runner_mod.brightdata.Verifier, "sweep", sweep)
     monkeypatch.setenv("FAREHUNTER_FORCE", "1")
     runner_mod.run(str(cfg), str(tmp_path / "prices.db"), now=NOW)
-    assert [p for p, _ in sent] == [14900] and "官網估價中位數約 20,000 低 26%" in sent[0][1]
+    assert [x[0] for x in sent] == [14900] and "平常價約 20,000 便宜 26%" in sent[0][1]
+    assert sent[0][2] == [OtherDate(_d(16), _d(21), 15000.0, True)]        # 通知附的其他日期也用這輪的票價
     assert near == [1.0]                                       # 巡檢的「接近門檻」用同一條線（15,000）
 

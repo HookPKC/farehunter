@@ -73,8 +73,24 @@ def _tw_stamp(ts) -> str:
     return (ts.astimezone(_tz(_td(hours=8)))).strftime("%m/%d %H:%M")
 
 
-def format_alert(offer: Offer, verdict: Verdict, state=None) -> str:
-    """組出 LINE／Telegram 文案。
+def _others(others) -> str:
+    """已驗證通知最後的「其他日期」（other_dates.OtherDate）；沒有就什麼都不寫。估價一律「約」、取到百位。"""
+    from datetime import date as _d
+
+    def md(day: str) -> str:
+        x = _d.fromisoformat(day)
+        return f"{x.month}/{x.day}（{WEEKDAYS[x.weekday()]}）"
+
+    rows = [f"・{md(x.depart)}–{md(x.ret)}{x.nights} 晚 "
+            + (f"約 {round(x.price, -2):,.0f}" if x.estimated else f"{x.price:,.0f}") for x in others]
+    if not rows:
+        return ""
+    note = "（「約」是官網估價）" if any(x.estimated for x in others) else ""
+    return "\n\n".join(["", f"同價位或更便宜的其他日期{note}:\n" + "\n".join(rows)])
+
+
+def format_alert(offer: Offer, verdict: Verdict, state=None, others=()) -> str:
+    """組出 LINE／Telegram 文案。others：同一條線同價位的其他日期（other_dates），只有已驗證的會列。
 
     state 為 price_state.PriceState（可為 None，代表沿用舊的未驗證語意）。
     三種狀態的標題與來源行必須讓使用者一眼分辨:
@@ -101,7 +117,7 @@ def format_alert(offer: Offer, verdict: Verdict, state=None) -> str:
             f"Google 實價: {state.selected_price:,.0f} {offer.currency}（{who}）\n"
             f"驗證於 {_tw_stamp(state.selected_observed_at)} 台灣時間\n"
             f"觸發: {verdict.detail}\n"
-            f"立即比價: {booking}"
+            f"立即比價: {booking}{_others(others)}"
         )
 
     if st == "conflict":
@@ -358,14 +374,14 @@ def channels_configured() -> bool:
 
 
 def notify(offer: Offer, verdict: Verdict, state=None, *,
-           line_budget: LineBudget | None = None) -> list[str]:
+           line_budget: LineBudget | None = None, others=()) -> list[str]:
     """Send to all configured channels; return the list that succeeded.
 
     LINE 只廣播**經 Google 驗證**（state.state == VERIFIED）的警報；未驗證、價格有落差的只發給
     擁有者。2026-11-01～11-13 的 31 則警報有 10 則未驗證，其中 3 則事後看是錯的（實價高
     25–34%，或 Google 上沒有那家航空）——朋友收到錯價會不再相信警報。state 沒給時照舊。
     """
-    text = format_alert(offer, verdict, state)
+    text = format_alert(offer, verdict, state, others)
     owner_only = state is not None and getattr(state, "state", None) != "verified"   # price_state.VERIFIED
     price = getattr(state, "selected_price", None) or offer.price
     route = (offer.origin, offer.destination)

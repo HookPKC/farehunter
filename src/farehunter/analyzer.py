@@ -59,7 +59,7 @@ def evaluate(offer: Offer, stats: dict, *,
         if hist_min is not None and price < hist_min:
             return Verdict(True, "new_low",
                            f"{price:,.0f} {offer.currency} 低於此航線歷史最低 "
-                           f"{hist_min:,.0f}（樣本 {n}）")
+                           f"{hist_min:,.0f}（價格紀錄 {n:,} 筆）")
 
     dn = (date_stats or {}).get("n") or 0
     if dn >= min_history:
@@ -69,6 +69,6 @@ def evaluate(offer: Offer, stats: dict, *,
             pct = (1 - price / median) * 100
             return Verdict(True, "big_drop",
                            f"{price:,.0f} {offer.currency} 比 {offer.depart_date} 這天的"
-                           f"中位數 {median:,.0f} 低 {pct:.0f}%（該日樣本 {dn}）")
+                           f"中位數 {median:,.0f} 低 {pct:.0f}%（那天的價格紀錄 {dn:,} 筆）")
 
     return Verdict(False, "", "")
