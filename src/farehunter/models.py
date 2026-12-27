@@ -10,12 +10,12 @@ from typing import Optional
 # beyond this window belongs to the year-view monthly strip, not the calendar.
 NEAR_TERM_DAYS = 90
 
-# 只通知、只推薦住這麼多晚的來回行程（使用者 2026-11-12 決定）。原本每個出發日只留最便宜的
-# 一筆、不看停留天數：近 30 天 50 則警報有 7 則是 14 晚以上（含 2 則「30 天來回」），看板
-# 8 條線的推薦有 3 條是 11 晚以上。單一來源：抓價（parse_offers 優先留範圍內的）、警報、
-# Bright Data 巡檢、看板的價格格子／目前最低／便宜日／每月最低、推薦排名都用這一組。
-# 歷史統計與走勢不受影響。沒有回程日的列（單程、舊資料）無從判斷，一律放行。
-MIN_STAY_NIGHTS, MAX_STAY_NIGHTS = 2, 10
+# 只通知、只推薦住這麼多晚的來回行程（使用者決定：2026-11-12 是 2–10 晚，2026-12-28 改成 3–7 晚——
+# 近一個月的通知有四成是住 8–10 晚，用不到）。單一來源：抓價（parse_offers 優先留範圍內的）、警報、
+# 各家巡檢與官網線索、同期行情、通知附的其他日期、每日摘要、看板的價格格子／目前最低／便宜日／每月最低、
+# 推薦排名都用這一組。歷史統計與走勢不受影響。沒有回程日的列（單程、舊資料）無從判斷，一律放行。
+# 改範圍時一起看 seasonal.Rule.official_min：官網湊得出的去回組合數會跟著變。
+MIN_STAY_NIGHTS, MAX_STAY_NIGHTS = 3, 7
 #: 同一條規則的 SQL 版本（欄位名固定是 depart_date／return_date；只由常數組成）
 STAY_SQL = ("(return_date IS NULL OR return_date = '' OR "
             "julianday(return_date) - julianday(depart_date) "

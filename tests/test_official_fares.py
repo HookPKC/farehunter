@@ -69,12 +69,12 @@ def test_pairs_pick_the_cheapest_combination_per_departure_day():
 
 
 def test_pairs_respect_the_stay_range_lead_time_and_cap():
-    legs = _legs({1: 500, 10: 2999, 20: 2999, 30: 6000}, {11: 500, 21: 500, 30: 2999, 35: 500})
+    legs = _legs({1: 500, 10: 2999, 20: 2999, 30: 6000}, {4: 500, 12: 500, 18: 500, 27: 2999, 35: 500})
     cap = 5998 / of.CAP_SLACK
     got = of.pairs(legs, "KHH", "OKA", earliest=_d(2), cap=cap + 0.01)
-    # 1 號太近；10 號只配得到 11 號（1 晚）或 21 號（11 晚），都不在 2–10 晚；
-    # 20 號住 10 晚、30 號回：2,999＋2,999 剛好在上限的 CAP_SLACK 倍以內 → 挑；30 號：6,000＋500 超過
-    assert got == [(_d(20), _d(30))]
+    # 1 號太近；10 號只配得到 12 號（2 晚）或 18 號（8 晚），都不在 3–7 晚；
+    # 20 號住 7 晚、27 號回：2,999＋2,999 剛好在上限的 CAP_SLACK 倍以內 → 挑；30 號：6,000＋500 超過
+    assert got == [(_d(20), _d(27))]
     assert of.pairs(legs, "KHH", "OKA", earliest=_d(2), cap=cap - 1) == []
 
 

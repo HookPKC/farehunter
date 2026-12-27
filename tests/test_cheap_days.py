@@ -317,14 +317,14 @@ def test_a_fresh_google_price_wins_over_a_newer_cache_row():
 
 
 def test_trips_outside_the_stay_range_are_not_listed():
-    """便宜日只比 2–10 晚的行程：30 晚的低價不能把某一天變成「特別便宜」。"""
+    """便宜日只比 3–7 晚的行程：8 晚或 2 晚的低價不能把某一天變成「特別便宜」。"""
     import sqlite3
     from farehunter.cheap_days import latest_prices_by_date
     conn = sqlite3.connect(":memory:")
     _seed(conn, [
-        ("KHH", "OKA", "2026-12-01", 5000.0, "2026-11-10T12:00:00+00:00", "2026-12-31"),   # 30 晚
+        ("KHH", "OKA", "2026-12-01", 5000.0, "2026-11-10T12:00:00+00:00", "2026-12-09"),   # 8 晚
         ("KHH", "OKA", "2026-12-02", 7000.0, "2026-11-10T12:00:00+00:00", "2026-12-07"),
-        ("KHH", "OKA", "2026-12-03", 5200.0, "2026-11-10T12:00:00+00:00", "2026-12-04"),   # 1 晚
+        ("KHH", "OKA", "2026-12-03", 5200.0, "2026-11-10T12:00:00+00:00", "2026-12-05"),   # 2 晚
     ])
     prices, *_ = latest_prices_by_date(conn, "KHH", "OKA", since="2026-11-09T13:00:00+00:00")
     assert prices == {"2026-12-02": 7000.0}

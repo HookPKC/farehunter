@@ -43,7 +43,8 @@ class Rule:
     lookback_days: int = 14      # 用最近幾天查到的價格
     min_samples: int = 10        # 同期不到這麼多趟就不判斷
     per_route_daily: int = 1     # 每條線每天（台灣日期）最多幾則同期低價
-    official_min: int = 30               # 官網湊不到這麼多種去回組合就不判斷
+    official_min: int = 15               # 官網湊不到這麼多種去回組合就不判斷（住 3–7 晚：每天飛的線約 145 種、
+                                         # 福岡和名古屋約 28 種；15 種時未來 115 天八條線有 99% 判斷得了）
     official_quantile: float = 0.05      # 用官網當行情時：最便宜的這個比例
     official_below_median: float = 0.75  # 用官網當行情時：價格 ≤ 中位數 × 這個比例
 

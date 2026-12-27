@@ -80,17 +80,17 @@ def test_what_google_said_beats_the_estimate_until_the_official_fare_goes_up(st)
 def test_old_checks_other_routes_and_impossible_dates_are_left_out(st):
     _saw(st, 40, 44, 7000, hours=49)                                   # 兩天前的：便宜的多半已經沒了
     _saw(st, 41, 45, 7000, dest="OKA"), _saw(st, 42, 46, 7000, fare_class="full")
-    _saw(st, 1, 5, 7000), _saw(st, 43, 44, 7000), _saw(st, 44, 55, 7000)   # 明天出發、住 1 晚、住 11 晚
+    _saw(st, 1, 5, 7000), _saw(st, 43, 45, 7000), _saw(st, 44, 52, 7000)   # 明天出發、住 2 晚、住 8 晚
     assert _find(st) == []
-    _saw(st, 2, 4, 7000), _saw(st, 60, 70, 7100)
-    assert _find(st) == [(2, 2, 7000, False), (60, 10, 7100, False)]
+    _saw(st, 2, 5, 7000), _saw(st, 60, 67, 7100)
+    assert _find(st) == [(2, 3, 7000, False), (60, 7, 7100, False)]
 
 
 def test_one_line_per_departure_and_never_the_trip_itself(st):
-    _saw(st, 30, 33, 7000), _saw(st, 30, 40, 7500)                     # 自己那趟不列；同一天出發、別的回程可以
-    _saw(st, 50, 52, 7040), _saw(st, 50, 54, 7000), _saw(st, 50, 60, 6990)   # 差不到一百元：取接近 5 晚的
-    _saw(st, 51, 56, 7600), _saw(st, 51, 60, 7200)                     # 差得多：取便宜的
-    assert _find(st) == [(50, 4, 7000, False), (51, 9, 7200, False), (30, 10, 7500, False)]
+    _saw(st, 30, 33, 7000), _saw(st, 30, 37, 7500)                     # 自己那趟不列；同一天出發、別的回程可以
+    _saw(st, 50, 53, 7040), _saw(st, 50, 54, 7000), _saw(st, 50, 57, 6990)   # 差不到一百元：取接近 5 晚的
+    _saw(st, 51, 56, 7600), _saw(st, 51, 58, 7200)                     # 差得多：取便宜的
+    assert _find(st) == [(50, 4, 7000, False), (51, 7, 7200, False), (30, 7, 7500, False)]
 
 
 def test_the_cheapest_few_come_first(st):

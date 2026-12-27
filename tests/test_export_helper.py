@@ -28,7 +28,7 @@ def _obs(store, o, d, dep, ret, price, observed_at, source="aviasales", stops=0)
 
 def _ret(dep):
     """出發後 5 晚回程。回程日原本寫死 2027-01-01，停留天數會跟著今天漂移；看板只列
-    2–10 晚的行程後（models.MIN/MAX_STAY_NIGHTS），寫死的日期就成了定時炸彈。"""
+    固定晚數範圍的行程後（models.MIN/MAX_STAY_NIGHTS），寫死的日期就成了定時炸彈。"""
     return (date.fromisoformat(dep) + timedelta(days=5)).isoformat()
 
 
@@ -227,7 +227,7 @@ def test_usage_survives_a_database_older_than_the_send_log(tmp_path):
 
 def test_full_service_low_uses_the_latest_price_of_each_trip(tmp_path):
     """看板的「傳統航空最低」：每一趟取最新一筆再挑最便宜；舊的低價、超過 7 天的、
-    住超過 10 晚的都不算。"""
+    晚數超出範圍的都不算。"""
     from farehunter.export_web import export
     store = Store(str(tmp_path / "p.db"))
     d1, d2, d3 = _win_dep(30), _win_dep(45), _win_dep(60)

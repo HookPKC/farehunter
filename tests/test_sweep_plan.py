@@ -195,7 +195,7 @@ def test_due_counts_from_the_last_look_and_unseen_trips_are_always_due(st):
 
 def test_limits_agree_with_the_rule_that_sends_alerts(st):
     rnd = random.Random(3)
-    for _ in range(160):
+    for _ in range(320):
         dep = rnd.randint(5, 90)
         _saw(st, dep, dep + rnd.randint(2, 10), rnd.randint(4800, 9000), days=rnd.uniform(0.1, 16))
     limits, rule, varied = sp.Limits(st, NOW, [ROUTE]), seasonal.rule_from(ROUTE), set()

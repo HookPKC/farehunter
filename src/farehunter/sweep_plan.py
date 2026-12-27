@@ -140,7 +140,7 @@ class SweepPlan:
     # ---- 先查哪些 ----------------------------------------------------------------
 
     def _known(self, o: str, d: str):
-        """還來得及出發、住 2–10 晚、上次有查到價格的行程：[(價格, 去程日, 回程日)]，便宜的在前。"""
+        """還來得及出發、晚數在範圍內、上次有查到價格的行程：[(價格, 去程日, 回程日)]，便宜的在前。"""
         earliest = (self.now.date() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
         return sorted((price, dep, ret) for (dep, ret), (_, price, _) in self.looks(o, d).items()
                       if price is not None and dep >= earliest and MIN_STAY_NIGHTS

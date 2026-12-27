@@ -184,7 +184,7 @@ def _sweep_alerts(store, cfg, now, line_budget, legs=None) -> int:
       的；固定門檻不受這個上限影響。
     - 除了本輪巡檢，也看 EXTERNAL_PROVIDERS 在 CANDIDATE_SLA_HOURS 內寫入的（跟快取候選同一個
       「太舊不主動通知」標準），通知上的驗證時間寫它實際被查到的時間；上一輪看過的靠去重擋。
-    - 住 2–10 晚、出發日至少 SWEEP_ALERT_MIN_LEAD_DAYS 天後；同一趟取最新一次查到的最低價。
+    - 住 MIN～MAX_STAY_NIGHTS 晚、出發日至少 SWEEP_ALERT_MIN_LEAD_DAYS 天後；同一趟取最新一次查到的最低價。
     - 去重跟快取那條路共用（同一趟、同航空 30 天內只發一次，除非再便宜 10%）。
     門檻是用快取價校準的：航線的門檻用實價重算過，才開 sweep_alerts（2026-11-16 先開 KHH-OKA）。
     """
@@ -314,7 +314,7 @@ def _full_alerts(store, cfg, now, line_budget) -> int:
     不用固定門檻：傳統航空的價格擠在很窄的區間（KHH-OKA 最便宜 6 個價位都在 9,002–9,074），又跟
     季節走，固定門檻差一點就從每月 2 則跳到 15 則以上。改成跟自己近 14 天的最低價比，門檻會自己跟著
     季節移動；只有真的降價（新的票價艙等）才響。11/16–11/22 回測 0 則（那週沒有特價）。
-    其餘跟巡檢警報一樣：本身是 Google 實價、當「已驗證」；住 2–10 晚、出發至少 2 天後；同一趟這輪
+    其餘跟巡檢警報一樣：本身是 Google 實價、當「已驗證」；住 MIN～MAX_STAY_NIGHTS 晚、出發至少 2 天後；同一趟這輪
     只取最便宜的一筆；去重共用（同一趟、同航空 30 天一次，除非再便宜 10%）。
     """
     defaults = cfg.get("defaults", {})

@@ -54,7 +54,7 @@ config.yaml ──> runner ──> Aviasales Data API ──> parse ──> SQLi
 
 ### 停留天數
 
-只通知、只推薦住 **2–10 晚**的來回行程（`models.MIN_STAY_NIGHTS`／`MAX_STAY_NIGHTS`）。
+只通知、只推薦住 **3–7 晚**的來回行程（`models.MIN_STAY_NIGHTS`／`MAX_STAY_NIGHTS`）。
 抓價時同一個出發日優先留範圍內最便宜的行程（30 晚的低價不會蓋掉 5 晚的），超出範圍的
 只在沒有別的選擇時留著當歷史紀錄：不發警報、Bright Data 不巡檢、看板的價格格子／目前最低／
 便宜日／每月最低與推薦都不列。歷史統計與走勢不受影響。
@@ -76,7 +76,7 @@ config.yaml ──> runner ──> Aviasales Data API ──> parse ──> SQLi
 
 巡檢（Bright Data、ScrapingAnt 等）以及 SerpAPI／Scrape.do 剛查到的 Google 直飛實價，低於門檻（`absolute`）
 或是同期低價（`seasonal`）時，也會發「已驗證」警報——只限 `config.yaml` 裡開了 `sweep_alerts: true` 的航線
-（目前八條線全開），住 2–10 晚，去重跟一般警報共用。
+（目前八條線全開），住 3–7 晚，去重跟一般警報共用。
 
 傳統航空（非廉航）另有特價警報：比該線近 14 天傳統航空最低價再便宜 5% 才發，`config.yaml` 的
 `defaults.full_alerts` 打開才會發（2026-11-22 寫好，2026-12-10 起打開）。

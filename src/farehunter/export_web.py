@@ -215,7 +215,7 @@ def build_holidays(conn, route_pairs, now: datetime, cal=None) -> dict:
     """看板的連假日曆：放假／補班日（前端算每格要請幾天假）＋接下來的連假與各航線那段期間的最低價。
 
     最低價的取法跟 monthly 相同：每個出發日取權威價（14 天內的 Google 實價優先，其餘取最新），
-    只看直飛、住 2–10 晚；**至少重疊連假一半天數**（3 天連假要 2 天、7 天春節要 4 天）的行程裡取最便宜
+    只看直飛、晚數在範圍內的（models）；**至少重疊連假一半天數**（3 天連假要 2 天、7 天春節要 4 天）的行程裡取最便宜
     ——只碰到連假最後一天的行程不算「利用連假」。
     日曆檔讀不到時回空結構，前端就不顯示任何連假標籤。
     """
@@ -464,7 +464,7 @@ def export(db_path: str = "prices.db", out_path: str = "docs/data.json",
                  AND fare_class='full'
                  AND observed_at >= datetime('now', '-7 days') AND """ + STAY_SQL + """
                GROUP BY depart_date""", (o, d))}
-        # ↑ 只用 7 天內、住 2–10 晚的：原本沒有時間上限，幾個月前的傳統航空價也會掛在格子上
+        # ↑ 只用 7 天內、晚數在範圍內的：原本沒有時間上限，幾個月前的傳統航空價也會掛在格子上
         for item in latest:
             f = full.get(item["depart_date"])
             if f:
@@ -472,7 +472,7 @@ def export(db_path: str = "prices.db", out_path: str = "docs/data.json",
                 item["full_carriers"] = f["carriers"]
 
         # 傳統航空目前最低：每一趟（去回日）取 7 天內最新的一筆，再挑最便宜的。原本是
-        # 「7 天內出現過的最低價」，同一趟後來漲價了也照樣端出舊的低價。只看 2–10 晚。
+        # 「7 天內出現過的最低價」，同一趟後來漲價了也照樣端出舊的低價。晚數照 models。
         fsc_latest = conn.execute(
             """WITH latest AS (
                  SELECT depart_date, return_date, price, carriers, observed_at,
