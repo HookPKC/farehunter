@@ -262,6 +262,106 @@ def test_a_quiet_route_gets_one_trip_even_if_nothing_is_due(st):
     assert _plan(st).queue(*OKA, []) == []
 
 
+# ---- 預估會通知的先查 -----------------------------------------------------------------
+
+TW = timezone(timedelta(hours=8))
+SEASON = (_d(30), _d(35))                                  # 官網估 5,800：高於固定門檻 5,000，但比同期便宜三成
+
+
+def _season(st, now, *, hint=5800, sent_at=None, reason="seasonal"):
+    """同期 12 趟 8,000（半天前查的）、官網一趟 hint；sent_at：那時發過一則 reason 的通知。回傳 (plan, 排隊的行程)。"""
+    for i in range(12):
+        at = (now - timedelta(hours=12)).isoformat(timespec="seconds")
+        st.record_api_check("brightdata", *OKA, _d(22 + i), _d(28 + i), at)
+        st.record(Offer(*OKA, _d(22 + i), _d(28 + i), 8000.0, "TWD", "IT", 0, "", source="google", provider="brightdata"),
+                  observed_at=at)
+    if sent_at:
+        _told(st, 90, 95, 6100, reason=reason, at=sent_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
+    plan = sp.SweepPlan(st, now, legs=_legs((30, 35, hint)), limits=sp.Limits(st, now, [ROUTE]))
+    return plan, [t[:2] for t in plan.queue(*OKA, [], official=[SEASON])]
+
+
+def _told(st, dep, ret, price, *, reason="absolute", at=None, days=0):
+    """發過一則通知；at：UTC 時間字串，或用 days 說是幾天前。"""
+    st.record_alert(*OKA, _d(dep), price, reason, return_date=_d(ret), carrier_signature="IT", price_status="verified")
+    st.conn.execute("UPDATE alerts SET sent_at = COALESCE(?, datetime('now', ?)) WHERE rowid = last_insert_rowid()",
+                    (at, f"-{days} days"))
+
+
+@pytest.mark.parametrize("hour, ok", [(7, True), (14, True), (22, True), (23, False), (0, False), (6, False)])
+def test_seasonal_deals_are_not_chased_at_night(st, hour, ok):
+    """同期低價每條線每天一則，台灣半夜 12 點重新算：半夜就用掉的話，早上看到時票多半變了。7 點後才查。"""
+    plan, q = _season(st, datetime(2026, 12, 25, hour, 17, tzinfo=TW))
+    assert (SEASON in q, (*OKA, *SEASON) in plan.first) == (ok, ok)
+
+
+@pytest.mark.parametrize("sent, ok", [((2026, 12, 25, 8), False), ((2026, 12, 25, 0), False), ((2026, 12, 24, 23), True)])
+def test_seasonal_deals_wait_for_tomorrow_once_todays_alert_is_out(st, sent, ok):
+    """今天（台灣日期）發過了，現在查到也發不出來，還會讓它隔好幾天才再查。昨天發的不算。"""
+    now = datetime(2026, 12, 25, 14, 17, tzinfo=TW)
+    assert (SEASON in _season(st, now, sent_at=datetime(*sent, 30, tzinfo=TW))[1]) is ok
+
+
+@pytest.mark.parametrize("hour, want", [(14, ["接近門檻"]), (2, [])])
+def test_known_seasonal_deals_wait_too(st, hour, want):
+    """不只線索：上次 Google 就查到同期低價價位、該重查的，半夜也等早上（看板最低、官網也不會把它排回去）。"""
+    now = datetime(2026, 12, 25, hour, 17, tzinfo=TW)
+    _season(st, now, hint=9000)
+    _saw(st, 36, 41, 5900, days=2.5)
+    plan = _plan(st, now=now)
+    plan.queue(*OKA, [], official=[(_d(36), _d(41))] if hour == 2 else [])
+    assert [plan.why[k] for k in plan.why if k[2] == _d(36)] == want
+
+
+def test_a_cheaper_hint_beats_an_old_price_that_would_have_to_wait(st):
+    """上次查到 5,900（要等明天），現在官網降到固定門檻附近：馬上查。"""
+    now = datetime(2026, 12, 25, 2, 17, tzinfo=TW)
+    _season(st, now, hint=9000)
+    _saw(st, *(30, 35), 5900, days=2.5)
+    plan = sp.SweepPlan(st, now, legs=_legs((30, 35, 5100)), limits=sp.Limits(st, now, [ROUTE]))
+    assert plan.queue(*OKA, [], official=[SEASON])[0][:2] == SEASON and (*OKA, *SEASON) in plan.first
+
+
+def test_other_kinds_of_alerts_do_not_use_up_the_seasonal_one(st):
+    now = datetime(2026, 12, 25, 14, 17, tzinfo=TW)
+    assert SEASON in _season(st, now, sent_at=now - timedelta(hours=2), reason="absolute")[1]
+
+
+def test_deals_near_the_fixed_threshold_are_checked_any_time(st):
+    """固定門檻沒有每日上限，半夜也照查。"""
+    now = datetime(2026, 12, 25, 2, 17, tzinfo=TW)
+    plan, q = _season(st, now, hint=5200, sent_at=now - timedelta(hours=1))
+    assert q[0] == SEASON and (*OKA, *SEASON) in plan.first
+
+
+def test_the_limit_just_above_the_fixed_threshold_is_the_seasonal_one(st):
+    """門檻 5,000、同期門檻 6,250：5,400 是 0.86 倍，不是 1.08 倍（原本差一成以內就不看同期，漏掉六分之一的線索）。"""
+    plan, _ = _season(st, NOW)
+    assert plan.limits.ratio(*OKA, _d(30), 5400) == pytest.approx(5400 / 6250)
+    assert plan.limits.ratio(*OKA, _d(200), 5400) == pytest.approx(1.08)
+
+
+def test_days_we_already_told_do_not_jump_the_queue(st):
+    """同一天出發 7 天內、同一趟 30 天內發過的，沒有再便宜一成就不會再發：照一般順序重查。"""
+    _saw(st, 60, 65, 9000, hours=1)
+
+    def first(price):
+        plan = _plan(st, legs=_legs((30, 35, price)))
+        assert plan.queue(*OKA, [], official=[SEASON]) == [(*SEASON, None)]            # 不管怎樣都還在排隊
+        return (*OKA, *SEASON) in plan.first
+    assert first(4900)
+    _told(st, 30, 36, 4900)                                 # 同一天出發、晚一天回來
+    assert not first(4900) and not first(4500) and first(4400)
+    st.conn.execute("UPDATE alerts SET sent_at = datetime('now', '-8 days')")
+    assert first(4900)
+    _told(st, 30, 35, 4900, days=29)                        # 同一趟
+    assert not first(4900)
+    st.conn.execute("UPDATE alerts SET sent_at = datetime('now', '-31 days')")
+    assert first(4900)
+    _told(st, 30, 35, 4000, reason="full_drop")             # 傳統航空特價、史上最低各算各的
+    assert first(4900)
+
+
 # ---- 接到巡檢 ----------------------------------------------------------------------
 
 def _page(price="9,500", airline="Tigerair Taiwan"):
@@ -288,6 +388,52 @@ def test_leftover_quota_fills_gaps_and_the_log_says_why_each_was_checked(st):
     assert v.stats["why"] == {"官網": 1, "補缺口": 2} and v.stats["swept"] == 3
     assert v.filler.tried[1] == {(*OKA, _d(50), _d(55))}              # 這輪試過的不再挑
     assert st.trip_looks(*OKA, _at(days=1))[(_d(30), _d(35))][2] == pytest.approx(5200)    # 記下當時的官網估價
+
+
+CTS = ("KHH", "CTS")
+VERIFYING = "<html><head><title>Verifying...</title></head></html>"
+
+
+def _sweep(st, allowance, pages, *, hints=((30, 35), (31, 36), (32, 37))):
+    """高雄飛沖繩有 hints 這幾趟預估會通知的（官網 4,800 起），高雄飛札幌只有快取裡的一趟。回傳 (Verifier, 查了哪幾天)。"""
+    asked = []
+
+    def fetch(o, d, dep, ret):
+        asked.append((d, (date.fromisoformat(dep) - NOW.date()).days))
+        return pages(d, asked)
+    v = bd.Verifier(st, NOW, allowance=allowance, clock=lambda: 0.0, fetcher=fetch)
+    legs = _legs(*((a, b, 4800 + i) for i, (a, b) in enumerate(hints)))
+    v.plan = sp.SweepPlan(st, NOW, legs=legs, limits=sp.Limits(st, NOW, [ROUTE, {**ROUTE, "destination": "CTS"}]))
+    v.official_hints, v.filler = {OKA: [(_d(a), _d(b)) for a, b in hints]}, _Filler()
+    v.sweep([Offer(*CTS, _d(60), _d(65), 5500.0, "TWD", "IT", 0, "")], [CTS, OKA])
+    return v, asked
+
+
+def test_likely_trips_of_every_route_come_before_anything_else(st):
+    """輪流查的話，一半的額度會花在札幌那趟不會通知的。"""
+    _saw(st, 80, 85, 20000, route=CTS, hours=2)
+    _, asked = _sweep(st, 3, lambda *a: _page())
+    assert asked == [("OKA", 30), ("OKA", 31), ("OKA", 32)]
+    st.conn.execute("DELETE FROM api_checks WHERE destination = 'OKA'"), st.conn.execute("DELETE FROM observations WHERE destination = 'OKA'")
+    assert _sweep(st, 9, lambda *a: _page())[1] == [("OKA", 30), ("OKA", 31), ("OKA", 32), ("CTS", 60)]
+
+
+def test_a_route_with_nothing_new_for_long_gets_its_turn_first_too(st):
+    """線索再多，太久沒查到東西的線也要有一趟（健康檢查規定 36 小時內）。"""
+    _saw(st, 80, 85, 20000, route=CTS, hours=19)
+    _, asked = _sweep(st, 3, lambda *a: _page())
+    assert ("CTS", 60) in asked[:2] and len(asked) == 3
+
+
+def test_a_likely_trip_is_checked_again_at_once_after_a_failed_page(st):
+    """驗證頁是隨機的：預估會通知的馬上再查一次（最多一次），其他的不重查。"""
+    _saw(st, 80, 85, 20000, route=CTS, hours=2)
+    v, asked = _sweep(st, 9, lambda d, asked: _page() if d == "OKA" and len(asked) == 2 else VERIFYING, hints=((30, 35), (31, 36)))
+    assert asked == [("OKA", 30), ("OKA", 30), ("OKA", 31), ("OKA", 31), ("CTS", 60)]
+    assert v.stats["sweep_retries"] == 2 and v.stats["swept"] == 3 and v.stats["requests"] == 5
+    assert st.failed_pages("brightdata", *OKA, _d(31), _d(36))[0] == 1      # 同一輪連兩次只算一次：三小時後就能再試
+    st.record_api_check("brightdata", *OKA, _d(31), _d(36), _at(hours=-3), parsed=False)
+    assert st.failed_pages("brightdata", *OKA, _d(31), _d(36))[0] == 2
 
 
 def test_sweepers_in_the_same_run_see_what_the_last_one_checked(st):
@@ -338,16 +484,20 @@ def test_the_runner_gives_every_sweeper_the_same_plan(tmp_path, monkeypatch):
     monkeypatch.setattr(runner_mod, "channels_configured", lambda: True)
     monkeypatch.setattr(runner_mod.tigerair_calendar, "collect",
                         lambda *a: ({("KHH", "CTS", _d(30)): 4000.0, ("CTS", "KHH", _d(35)): 4000.0}, {}))
-    seen = {}
+    seen, ratios = {}, set()
+
+    def sweep(s, name):
+        seen[name] = s
+        ratios.add(round(s.plan.limits.ratio("KHH", "CTS", _d(30), 13200), 6))
     for name, mod, cls in (("bd", runner_mod.brightdata, "Verifier"), ("cd", runner_mod.chocodata, "ColdSweeper"),
                            ("sa", runner_mod.scrapingant, "Sweeper"), ("zr", runner_mod.zenrows, "GapSweeper")):
         monkeypatch.setattr(mod, "configured", lambda: True)
         monkeypatch.setattr(getattr(mod, cls), "_allowance", lambda s: 0)
-        monkeypatch.setattr(getattr(mod, cls), "sweep", lambda s, *a, name=name: seen.update({name: s}))
+        monkeypatch.setattr(getattr(mod, cls), "sweep", lambda s, *a, name=name: sweep(s, name))
     monkeypatch.setenv("FAREHUNTER_FORCE", "1")
     runner_mod.run(str(cfg), str(tmp_path / "prices.db"), now=NOW)
     plan = seen["bd"].plan
     assert set(seen) == {"bd", "cd", "sa", "zr"} and all(s.plan is plan for s in seen.values())
     assert plan.official("KHH", "CTS", _d(30), _d(35)) == 10500                    # 虎航 4,000＋1,250，去回各一
-    assert plan.limits.ratio("KHH", "CTS", _d(30), 13200) == pytest.approx(1.1)
+    assert ratios == {1.1}
     assert seen["bd"].filler.legs is plan.legs and seen["bd"].filler.rule.min_samples == 3

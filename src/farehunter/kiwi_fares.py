@@ -8,8 +8,8 @@ google-flights2 的日曆線索（Picker）又在 2026-12-24 壞掉。Kiwi.com �
 只決定巡檢先查哪幾天；不進價格資料、不顯示、不發警報，查到 Google 直飛實價才算數。打 GOOGLE_RATIO 折之後
 「是通知門檻的幾倍」跟 Google 實際的倍數很接近（多半差 0.05 以內），排隊就看這個（sweep_plan）。
 
-**怎麼輪**：未來約四個月切成 WINDOWS 段，每輪每條線只問一段，四小時輪完一遍。Kiwi 沒公布使用上限，所以問得慢；
-連續失敗 GIVE_UP 次這輪就不再問，整輪都失敗就隔 RETRY_HOURS 再試。舊線索過了 STALE_HOURS 就不用，
+**怎麼輪**：未來約四個月切成 WINDOWS 段，每輪每條線問 PER_RUN 段，兩小時輪完一遍（問更勤、問更遠都沒什麼好處，
+ADR 0005 文末）。Kiwi 沒公布使用上限，所以問得慢；連續失敗 GIVE_UP 次這輪就不再問，整輪都失敗就隔 RETRY_HOURS 再試。舊線索過了 STALE_HOURS 就不用，
 服務停掉時自然退回沒有 Kiwi 的做法。
 
 **一個一個問，不要平行**：問太快時它不報錯，只回空的清單（2026-12-28：三個同時問，80 次有 42 次是空的；一個接一個、
@@ -42,6 +42,7 @@ CURRENCY = "TWD"
 LEAD_DAYS = 3                # 第一段從幾天後開始
 WINDOW_DAYS = 30
 WINDOWS = 4
+PER_RUN = 2                  # 每輪每條線問幾段；WINDOWS 要能被它整除
 STALE_HOURS = 12
 GIVE_UP = 2
 RETRY_HOURS = 3
@@ -56,10 +57,12 @@ class KiwiError(RuntimeError):
     pass
 
 
-def window(now: datetime) -> tuple[date, date]:
-    """這一輪要問的出發日範圍（含頭尾），每小時換一段。"""
-    start = now.date() + timedelta(days=LEAD_DAYS + WINDOW_DAYS * (int(now.timestamp() // 3600) % WINDOWS))
-    return start, start + timedelta(days=WINDOW_DAYS - 1)
+def windows(now: datetime) -> list[tuple[date, date]]:
+    """這一輪要問的出發日範圍（含頭尾）：PER_RUN 段平均分開，每小時各往後移一段。"""
+    hour, step = int(now.timestamp() // 3600), WINDOWS // PER_RUN
+    starts = [now.date() + timedelta(days=LEAD_DAYS + WINDOW_DAYS * ((hour + i * step) % WINDOWS))
+              for i in range(PER_RUN)]
+    return [(first, first + timedelta(days=WINDOW_DAYS - 1)) for first in starts]
 
 
 def fetch(origin: str, dest: str, first: date, last: date, session=None) -> list:
@@ -124,7 +127,7 @@ def parse(itineraries: list, first: date, last: date) -> list[tuple[str, str, fl
 
 
 def collect(store, now: datetime, routes, *, fetcher=None, pause=None) -> dict:
-    """每條線問這一輪的那一段，寫進 kiwi_fares（同一段整批換新）。回傳統計。
+    """每條線問這一輪的那幾段，寫進 kiwi_fares（同一段整批換新）。回傳統計。
 
     empty：回空清單的次數（問太快或真的沒班次，分不出來；舊線索留著）。
     skipped："failing"＝上次整輪都沒問到，還沒到再試的時間。
@@ -134,9 +137,10 @@ def collect(store, now: datetime, routes, *, fetcher=None, pause=None) -> dict:
     if failing and now - datetime.fromisoformat(failing[1]) < timedelta(hours=RETRY_HOURS):
         stats["skipped"] = "failing"
         return stats
-    stamp, (first, last) = now.isoformat(timespec="seconds"), window(now)
+    stamp = now.isoformat(timespec="seconds")
     pause, in_a_row = PAUSE_S if pause is None else pause, 0
-    for i, (o, d) in enumerate(dict.fromkeys(routes)):
+    asks = [(o, d, first, last) for first, last in windows(now) for o, d in dict.fromkeys(routes)]
+    for i, (o, d, first, last) in enumerate(asks):
         if in_a_row >= GIVE_UP:
             break
         if i and pause:

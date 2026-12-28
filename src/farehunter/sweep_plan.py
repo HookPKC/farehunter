@@ -19,6 +19,13 @@
 其餘官網最便宜的 → 接近門檻、該重查的 → Google 日曆線索（Picker）→ 看板每月最低 → 快取裡估價在門檻 FAR 倍
 以內的（更貴的查了也不會通知：第一次查快取行程 91 次，一則都沒有）。還沒到期的不排；都查完還有額度，就由
 gap_fill 去補同期資料最少的日子。
+
+**預估會通知的，八條線一起先輪完**（first）：每小時只查得了約 6 次，混在一起輪的話，線索多的線排很久，線索少的
+線卻在查不會通知的日子。但查到也發不出來的不算（2026-12-28 模擬：不跳過的話，優先查幾乎沒有好處）：
+- 近期通知過、又沒有再便宜一截的（storage.told_floor）→ 照一般順序重查就好；
+- 同期低價當天的名額用完了、或台灣半夜 → 先不查，早上 7 點後再查（Limits.open_now）。現在查到只會白白等到
+  下次重查；半夜發的你早上才看到，票有兩成已經不見了，還用掉那條線一整天的名額。
+太久沒查到東西的線（QUIET_DAYS），它的第一趟也一起先查。
 """
 from __future__ import annotations
 
@@ -26,11 +33,13 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import kiwi_fares, official_fares, seasonal
 from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS
+from .notify import quiet_hours
+from .storage import meaningfully_cheaper
 
 DROP = 0.03                  # 官網降這麼多就馬上重查：這種重查有四成 Google 也降 5% 以上，沒降的只有一成
 NEAR = 1.10                  # 上次價格 ≤ 通知門檻 × 這個數＝接近門檻
 FAR = 1.25                   # 上次價格 > 通知門檻 × 這個數＝太貴，短期內很難降到門檻
-LIKELY = 1.05                # 線索換算後 ≤ 通知門檻 × 這個數＝很可能會通知，排最前面（Kiwi 24 趟：達標的都在 1.01 內）
+LIKELY = 1.05                # 線索換算後 ≤ 通知門檻 × 這個數＝很可能會通知，排最前面（32 趟裡 13 趟真的達標；平常 29 趟 1 趟）
 WAIT_NEAR = 1.5              # 隔 1.5–3 天重查換到通知的機率是隔天重查的兩倍；每日摘要看近幾天，也不會漏
 WAIT = 3.0
 WAIT_FAR = 7.0
@@ -56,10 +65,16 @@ class Limits:
         route = self.routes.get((o, d))
         if route is None:
             return None
-        base = route["absolute_threshold"]
-        if price <= base * NEAR:                 # 門檻不會低於固定門檻：不用算同期行情也知道夠近
-            return price / base
-        return price / max(base, self._seasonal(o, d, dep, route) or 0)
+        return price / max(route["absolute_threshold"], self._seasonal(o, d, dep, route) or 0)
+
+    def open_now(self, o: str, d: str, price: float) -> bool:
+        """以這個價格，現在查到的話通知發不發得出去：固定門檻附近的隨時都發；同期低價要當天的名額還在、而且不是半夜。"""
+        route = self.routes[(o, d)]
+        if price <= route["absolute_threshold"] * LIKELY:
+            return True
+        rule = seasonal.rule_from(route)
+        return (rule is not None and not quiet_hours(self.now)
+                and seasonal.sent_today(self.store, o, d, self.now) < rule.per_route_daily)
 
     def _seasonal(self, o: str, d: str, dep: str, route: dict) -> float | None:
         """跟 seasonal.level 算的一樣；一輪要算幾百個出發日，所以每條線的行情只讀一次。"""
@@ -85,6 +100,7 @@ class SweepPlan:
         self._lows: dict = {}
         self.why: dict = {}                      # (出發地, 目的地, 去程日, 回程日) → 為什麼排進去
         self.guess: dict = {}                    # 同上 → 線索換算的 Google 價（只有預估會通知的）
+        self.first: set = set()                  # 同上：各線一起先輪完的（見模組說明）
 
     # ---- 查過什麼 ----------------------------------------------------------------
 
@@ -178,11 +194,11 @@ class SweepPlan:
                 out.append((ratio, dep, ret))
         return [(dep, ret) for _, dep, ret in sorted(out)]
 
-    def _likely(self, o: str, d: str, official) -> list[tuple[str, str, str, float]]:
-        """預估會通知的線索 [(哪一種, 去程日, 回程日, 換算的 Google 價)]，離門檻越近（或越低於）的越前面。
-        官網用含稅估價，Kiwi 打 GOOGLE_RATIO 折；Kiwi 同一個出發日只取最便宜的一種回程。"""
+    def _likely(self, o: str, d: str, official) -> tuple[list[tuple[str, str, str, float]], set]:
+        """預估會通知的線索 → ([(哪一種, 去程日, 回程日, 換算的 Google 價)]，離門檻越近（或越低於）的越前面；
+        先不查的 {(去程日, 回程日)})。官網用含稅估價，Kiwi 打 GOOGLE_RATIO 折；Kiwi 同一個出發日只取最便宜的一種回程。"""
         if self.limits is None:
-            return []
+            return [], set()
         found = [(OFFICIAL, dep, ret, self.official(o, d, dep, ret)) for dep, ret in official]
         earliest = (self.now.date() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
         since = (self.now - timedelta(hours=kiwi_fares.STALE_HOURS)).isoformat(timespec="seconds")
@@ -191,12 +207,25 @@ class SweepPlan:
             if dep not in days:
                 days.add(dep)
                 found.append((KIWI, dep, ret, price * kiwi_fares.GOOGLE_RATIO))
-        ranked = []
+        ranked, later = [], set()
         for why, dep, ret, guess in found:
-            ratio = None if guess is None else self.limits.ratio(o, d, dep, guess)
-            if ratio is not None and ratio <= LIKELY:
-                ranked.append((ratio, dep, ret, why, guess))
-        return [(why, dep, ret, guess) for _, dep, ret, why, guess in sorted(ranked)]
+            sendable = self._sendable(o, d, dep, ret, guess)
+            if sendable:
+                ranked.append((self.limits.ratio(o, d, dep, guess), dep, ret, why, guess))
+            elif sendable is False:
+                later.add((dep, ret))
+        return [(why, dep, ret, guess) for _, dep, ret, why, guess in sorted(ranked)], later
+
+    def _sendable(self, o: str, d: str, dep: str, ret: str, price: float | None) -> bool | None:
+        """預估是 price 的話，現在查到發不發得出通知。False＝要等（Limits.open_now）；
+        None＝不會通知：太貴、不知道多少，或近期通知過、沒有再便宜一截。"""
+        ratio = None if price is None else self.limits.ratio(o, d, dep, price)
+        if ratio is None or ratio > LIKELY:
+            return None
+        told = self.store.told_floor(o, d, dep, ret)
+        if told is not None and not meaningfully_cheaper(price, told):
+            return None
+        return self.limits.open_now(o, d, price)
 
     def _board(self, o: str, d: str, cached) -> list[tuple[str, str]]:
         """看板每月最低要顯示的行程：查過的最便宜那一趟；快取裡有更便宜、還沒查過的也查，換成實價。"""
@@ -212,12 +241,10 @@ class SweepPlan:
         ratio = self.limits and self.limits.ratio(o, d, dep, price)
         return not ratio or ratio <= FAR
 
-    def _overdue_route(self, o: str, d: str, trips) -> list[tuple[str, str]]:
-        """這條線 QUIET_DAYS 沒查到東西：不管到期沒，從 trips 挑最久沒查的一趟。"""
+    def _quiet(self, o: str, d: str) -> bool:
+        """這條線 QUIET_DAYS 沒查到東西了。"""
         looks = self.looks(o, d)
-        if looks and _julian(self.now) - max(at for at, _, _ in looks.values()) < QUIET_DAYS:
-            return []
-        return sorted(trips, key=lambda t: looks[t][0] if t in looks else 0.0)[:1]
+        return not looks or _julian(self.now) - max(at for at, _, _ in looks.values()) >= QUIET_DAYS
 
     def queue(self, o: str, d: str, cached, *, official=(), picker=()) -> list[tuple[str, str, str | None]]:
         """這條線該查的行程 [(去程日, 回程日, 航空公司)]，先查的在前。還沒到期的不列。
@@ -226,10 +253,14 @@ class SweepPlan:
         """
         cached = list(cached)
         info = {(dep, ret): (carriers, price) for dep, ret, carriers, price in reversed(cached)}
-        out, seen, likely = [], set(), self._likely(o, d, official)
+        likely, later = self._likely(o, d, official)
+        near = self.near_limit(o, d)
+        later |= {(dep, ret) for dep, ret in near
+                  if self._sendable(o, d, dep, ret, self.looks(o, d)[(dep, ret)][1]) is False}
+        out, seen = [], later - {(dep, ret) for _, dep, ret, _ in likely}
         self.guess.update({(o, d, dep, ret): guess for _, dep, ret, guess in likely})
         for why, trips in (*((why, [(dep, ret)]) for why, dep, ret, _ in likely),
-                           (OFFICIAL, official), (NEAR_LIMIT, self.near_limit(o, d)), (PICKER, picker),
+                           (OFFICIAL, official), (NEAR_LIMIT, near), (PICKER, picker),
                            (BOARD, self._board(o, d, cached)),
                            (CACHE, [t[:2] for t in cached if self._worth(o, d, t[0], t[3])])):
             for dep, ret in trips:
@@ -240,9 +271,14 @@ class SweepPlan:
                 seen.add((dep, ret))
                 self.why[(o, d, dep, ret)] = why
                 out.append((dep, ret, carriers))
-        for dep, ret in [] if out else self._overdue_route(o, d, self.board_lows(o, d) or list(official)):
-            self.why[(o, d, dep, ret)] = QUIET
-            out.append((dep, ret, info.get((dep, ret), (None, None))[0]))
+        self.first.update((o, d, dep, ret) for dep, ret, _ in out if (o, d, dep, ret) in self.guess)
+        if self._quiet(o, d):
+            looks = self.looks(o, d)
+            for dep, ret in [] if out else sorted(self.board_lows(o, d) or official,          # 不管到期沒，最久沒查的
+                                                  key=lambda t: looks[t][0] if t in looks else 0.0)[:1]:
+                self.why[(o, d, dep, ret)] = QUIET
+                out.append((dep, ret, info.get((dep, ret), (None, None))[0]))
+            self.first.update((o, d, dep, ret) for dep, ret, _ in out[:1])
         return out
 
 
