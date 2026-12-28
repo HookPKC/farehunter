@@ -326,8 +326,8 @@ def test_no_retry_without_allowance_or_for_other_failures(tmp_path):
         assert len(calls) == 1 and v.stats["alert_retries"] == 0, fetcher.__name__
 
 
-def test_the_sweep_does_not_retry_an_unparsed_page(tmp_path):
-    """巡檢重查跟改查另一趟花的額度一樣，沒有好處：只有警報驗證會重查，check() 本身不會。"""
+def test_a_plain_check_does_not_retry_an_unparsed_page(tmp_path):
+    """check() 本身不重查：只有警報驗證、和巡檢裡預估會通知的行程（test_sweep_plan）才馬上再查一次。"""
     st = _store(tmp_path)
     calls = []
     v = bd.Verifier(st, NOW, allowance=5, fetcher=lambda *a: calls.append(a) or VERIFYING)

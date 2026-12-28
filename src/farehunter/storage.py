@@ -478,6 +478,19 @@ class Store:
             (origin, destination, depart_date, *params, f"-{days} days")).fetchone()
         return row[0]
 
+    def told_floor(self, origin: str, destination: str, depart_date: str, return_date: str) -> float | None:
+        """同一天出發近 DEPARTURE_SUPPRESS_DAYS 天、或同一趟近 SUPPRESS_DAYS 天通知過的最低價，不分航空公司；
+        沒通知過就 None。給巡檢排順序用：沒有比它再便宜一截的，查到了也不會再發。"""
+        own = self.OWN_BUCKET_REASONS
+        row = self.conn.execute(
+            f"""SELECT MIN(price) FROM alerts
+                WHERE origin=? AND destination=? AND depart_date=?
+                  AND (reason IS NULL OR reason NOT IN ({','.join('?' * len(own))}))
+                  AND (sent_at >= datetime('now', ?) OR (return_date=? AND sent_at >= datetime('now', ?)))""",
+            (origin, destination, depart_date, *own, f"-{self.DEPARTURE_SUPPRESS_DAYS} days",
+             return_date, f"-{self.SUPPRESS_DAYS} days")).fetchone()
+        return row[0]
+
     def verified_alert_floor(self, origin: str, destination: str, depart_date: str, *,
                              return_date: str | None,
                              carrier_signature: str | None) -> float | None:
@@ -701,7 +714,7 @@ class Store:
                          *, parsed: bool = True, want: str | None = None,
                          official: float | None = None) -> None:
         """記下拿過這趟的頁面；want＝這次是替哪一組航空公司查的（carrier 簽章，沒有就不記）；
-        official＝當下官網去回加總的估價（沒有就空著）。"""
+        official＝當下官網去回加總的估價（沒有就空著）。同一輪（checked_at 相同）馬上再查又失敗，不算多失敗一次。"""
         if want:
             self.conn.execute(
                 """INSERT INTO api_check_wants VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -715,7 +728,9 @@ class Store:
                ON CONFLICT(provider, origin, destination, depart_date, return_date)
                DO UPDATE SET checked_at = excluded.checked_at, parsed = excluded.parsed,
                              official = COALESCE(excluded.official, official),
-                             fails = CASE WHEN excluded.parsed THEN 0 ELSE MAX(fails, 1 - parsed) + 1 END""",
+                             fails = CASE WHEN excluded.parsed THEN 0
+                                          WHEN excluded.checked_at = checked_at THEN MAX(fails, 1)
+                                          ELSE MAX(fails, 1 - parsed) + 1 END""",
             (provider, origin, destination, depart_date, return_date, checked_at, int(parsed), official,
              int(not parsed)))
         self.conn.commit()

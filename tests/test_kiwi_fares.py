@@ -118,14 +118,17 @@ def test_every_trip_is_checked_because_unknown_parameters_are_silently_ignored()
 
 # ---- 輪流問、慢慢問 -----------------------------------------------------------------
 
-def test_four_hours_cover_four_months_without_gaps():
-    spans = sorted(kf.window(NOW + timedelta(hours=h)) for h in range(kf.WINDOWS))
+def test_two_hours_cover_four_months_without_gaps():
+    runs = [kf.windows(NOW + timedelta(hours=h)) for h in range(3)]
+    spans = sorted(runs[0] + runs[1])
+    assert [len(r) for r in runs] == [2, 2, 2] and set(runs[2]) == set(runs[0])
     assert spans[0][0] == NOW.date() + timedelta(days=3) and len(set(spans)) == 4
     assert all((b[0] - a[1]).days == 1 for a, b in zip(spans, spans[1:]))
     assert (spans[-1][1] - spans[0][0]).days + 1 == 120
 
 
 def _collect(st, now=NOW, fail=(), routes=(NRT, KIX), price=9000, empty=()):
+    """fail／empty：哪些線失敗、回空的；True＝全部。"""
     asked = []
 
     def fetch(o, d, first, last):
@@ -141,12 +144,13 @@ def _collect(st, now=NOW, fail=(), routes=(NRT, KIX), price=9000, empty=()):
 
 def test_each_window_is_replaced_as_a_whole_and_the_others_stay(st):
     stats, asked = _collect(st)
-    assert stats == {"requests": 2, "ok": 2, "trips": 2, "empty": 0, "errors": 0, "skipped": ""} and asked == [NRT, KIX]
-    first = kf.window(NOW)[0].isoformat()
+    assert stats == {"requests": 4, "ok": 4, "trips": 4, "empty": 0, "errors": 0, "skipped": ""}
+    assert asked == [NRT, KIX, NRT, KIX]                                 # 每條線先問完一段，再問第二段
     _collect(st, NOW + timedelta(hours=1), price=9500)
-    _collect(st, NOW + timedelta(hours=4), price=8000)
-    rows = st.kiwi_fares(*NRT, _d(2), "2026-01-01")
-    assert len(rows) == 2 and (first, 8000.0) in [(r[0], r[2]) for r in rows] and 9000.0 not in [r[2] for r in rows]
+    _collect(st, NOW + timedelta(hours=2), price=8000)
+    rows = {r[0]: r[2] for r in st.kiwi_fares(*NRT, _d(2), "2026-01-01")}
+    mine, others = kf.windows(NOW), kf.windows(NOW + timedelta(hours=1))
+    assert rows == {**{w[0].isoformat(): 8000.0 for w in mine}, **{w[0].isoformat(): 9500.0 for w in others}}
     st.record_kiwi_fares(*KIX, _d(500), _d(530), [], (NOW + timedelta(days=60)).isoformat())
     assert all(r[0] >= _d(60) for r in st.kiwi_fares(*NRT, "2026-01-01", "2026-01-01"))       # 已出發的順手清掉
 
@@ -158,26 +162,26 @@ def test_a_down_service_is_left_alone_for_a_few_hours(st):
     again, asked = _collect(st, NOW + timedelta(hours=kf.RETRY_HOURS - 1), routes=many)
     assert asked == [] and again["skipped"] == "failing"
     back, asked = _collect(st, NOW + timedelta(hours=kf.RETRY_HOURS), routes=many)
-    assert back["ok"] == 5 and st.exhaustion(kf.NAME) is None
+    assert back["ok"] == 10 and st.exhaustion(kf.NAME) is None
     _, asked = _collect(st, NOW + timedelta(hours=kf.RETRY_HOURS + 1), routes=many)
-    assert len(asked) == 5
+    assert len(asked) == 10
 
 
 def test_an_empty_answer_never_wipes_the_hints_we_have(st):
     """問太快時 Kiwi 回的就是空清單，跟沒有班次分不出來：舊線索留著，別條線照問，但不算問到。"""
     _collect(st)
     four = [NRT, KIX, ("TPE", "CTS"), ("TPE", "OKA")]
-    stats, asked = _collect(st, NOW + timedelta(hours=4), empty=four[:3], routes=four)
-    assert asked == four and (stats["ok"], stats["empty"], stats["errors"]) == (1, 3, 0)
-    assert [r[2] for r in st.kiwi_fares(*NRT, _d(2), "2026-01-01")] == [9000.0] and st.exhaustion(kf.NAME) is None
+    stats, asked = _collect(st, NOW + timedelta(hours=2), empty=four[:3], routes=four)
+    assert asked == four * 2 and (stats["ok"], stats["empty"], stats["errors"]) == (2, 6, 0)
+    assert [r[2] for r in st.kiwi_fares(*NRT, _d(2), "2026-01-01")] == [9000.0] * 2 and st.exhaustion(kf.NAME) is None
     stats, _ = _collect(st, NOW + timedelta(hours=5), empty=True)                    # 整輪都空的：一定有問題，先休息
-    assert stats["empty"] == 2 and _collect(st, NOW + timedelta(hours=6))[0]["skipped"] == "failing"
+    assert stats["empty"] == 4 and _collect(st, NOW + timedelta(hours=6))[0]["skipped"] == "failing"
 
 
 def test_scattered_failures_do_not_stop_the_rest(st):
     cts, oka = ("TPE", "CTS"), ("TPE", "OKA")
     stats, asked = _collect(st, fail=[NRT, cts], routes=[NRT, KIX, cts, oka])        # 錯、對、錯、對：沒有連續兩次
-    assert asked == [NRT, KIX, cts, oka] and (stats["ok"], stats["errors"]) == (2, 2)
+    assert asked == [NRT, KIX, cts, oka] * 2 and (stats["ok"], stats["errors"]) == (4, 4)
     assert st.exhaustion(kf.NAME) is None
 
 
@@ -266,11 +270,12 @@ PAGE = '<li aria-label="From {} New Taiwan dollars round trip total. Nonstop fli
 
 
 def test_a_whole_run_checks_the_kiwi_day_on_google_and_alerts_with_the_google_price(tmp_path, monkeypatch, caplog):
-    first = kf.window(NOW)[0]
+    first = kf.windows(NOW)[0][0]
     dep, ret = first.isoformat(), (first + timedelta(days=5)).isoformat()
     with caplog.at_level(logging.INFO):
-        summary, sent, asked = _run(tmp_path, monkeypatch, kiwi=lambda *a: [_trip(dep, ret, 8200)])
-    assert asked[0] == (dep, ret) and sent == [7700.0] and summary["kiwi"]["ok"] == 1
+        summary, sent, asked = _run(tmp_path, monkeypatch,
+                                    kiwi=lambda o, d, a, b: [_trip(dep, ret, 8200)] if a == first else [])
+    assert asked[0] == (dep, ret) and sent == [7700.0] and (summary["kiwi"]["ok"], summary["kiwi"]["empty"]) == (1, 1)
     assert summary["brightdata"]["why"]["Kiwi"] == 1
     assert f"線索（Kiwi）TPE→NRT {dep}~{ret}：預估 7,626，Google 7,700" in caplog.text
     st = Store(str(tmp_path / "prices.db"))
@@ -282,7 +287,7 @@ def test_the_run_goes_on_when_kiwi_breaks(tmp_path, monkeypatch, caplog):
     def broken(*a):
         raise RuntimeError("boom")
     summary, sent, asked = _run(tmp_path, monkeypatch, kiwi=broken)
-    assert summary["kiwi"]["errors"] == 1 and asked and "Kiwi TPE→NRT：RuntimeError" in caplog.text
+    assert summary["kiwi"]["errors"] == 2 and asked and "Kiwi TPE→NRT：RuntimeError" in caplog.text
 
 
 def test_the_log_says_when_a_hinted_page_failed_or_had_no_direct_flight(st, no_flights_page):

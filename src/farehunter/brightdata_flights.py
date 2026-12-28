@@ -353,9 +353,10 @@ class Verifier:
         # timeouts：等不到回應的次數（含在 errors 裡）；ok_over_60s：成功、但花了超過 60 秒
         # （舊的等待上限可能會丟掉的那種）；slowest_s：拿到頁面的請求裡最慢的一次。
         # 逾時、慢的成功與總耗時也逐日累計在 prices.db 的 api_usage（timeouts、slow_ok、seconds）
-        # alert_retries：警報驗證拿到解析不到的頁面、同一輪再查的次數（含在 requests 裡）
+        # alert_retries／sweep_retries：警報驗證／巡檢預估會通知的，拿到解析不到的頁面、同一輪再查的次數
+        # （含在 requests 裡）
         self.stats = {"allowance": self.left, "requests": 0, "ok": 0, "recorded": 0,
-                      "no_direct": 0, "alerts_checked": 0, "alert_retries": 0, "swept": 0,
+                      "no_direct": 0, "alerts_checked": 0, "alert_retries": 0, "swept": 0, "sweep_retries": 0,
                       "errors": 0, "timeouts": 0, "ok_over_60s": 0, "slowest_s": 0, "why": {}}
         self.spent_s = 0.0        # 這輪 check() 花掉的秒數（含失敗、解析與寫入），對照 RUN_BUDGET_S
 
@@ -480,21 +481,23 @@ class Verifier:
     def verify_alert(self, origin: str, dest: str, depart: str, ret: str,
                      want_carriers: str | None) -> Offer | None:
         """警報發出前的驗證（ADR 0004 的第一優先）；跟 check 相同，只是另外計數
-        （額度或時間用完、沒有真的送出請求時不算）。
-
-        拿到的頁面解析不到航班 → 這輪還有額度與時間就馬上再查一次（最多 unparsed_retries 次）。
-        2026-12-11 起約三分之一的頁面是 Google 的「Verifying...」驗證頁，跟查哪一趟無關，再查
-        多半就拿到；不再查的話這則警報只能照快取價（未驗證）發，而且替同一組航空查過、24 小時內
-        不會再驗（checked_recently）。逾時、HTTP 錯誤不重查（等很久，或重查也一樣）。
-        巡檢不重查：重查跟改查另一趟花的額度一樣，沒有好處。"""
+        （額度或時間用完、沒有真的送出請求時不算）。頁面解析不到就馬上再查（_insist）：不再查的話這則
+        警報只能照快取價（未驗證）發，而且替同一組航空查過、24 小時內不會再驗（checked_recently）。"""
         if not self._can_send():
             return None
         self.stats["alerts_checked"] += 1
+        return self._insist("alert_retries", origin, dest, depart, ret, want_carriers)
+
+    def _insist(self, counter: str, origin: str, dest: str, depart: str, ret: str,
+                want_carriers: str | None) -> Offer | None:
+        """check，但拿到的頁面解析不到航班時，這輪還有額度與時間就馬上再查一次（最多 unparsed_retries 次，
+        記在 stats[counter]）。2026-12-11 起約三分之一的頁面是 Google 的「Verifying...」驗證頁，跟查哪一趟
+        無關，再查多半就拿到。逾時、HTTP 錯誤不重查（等很久，或重查也一樣）。"""
         found = self.check(origin, dest, depart, ret, want_carriers)
         for _ in range(self.unparsed_retries):
             if found is not None or not self.last_unparsed or not self._can_send():
                 break
-            self.stats["alert_retries"] += 1
+            self.stats[counter] += 1
             log.info("%s %s→%s %s/%s：頁面解析不到航班，同一輪再查一次",
                      self.label, origin, dest, depart, ret)
             found = self.check(origin, dest, depart, ret, want_carriers)
@@ -516,8 +519,10 @@ class Verifier:
         """把剩下的額度花在該查的行程上：先查哪些、隔多久重查由 sweep_plan 決定（ADR 0007）。
 
         航線輪流取（每條先拿排最前面的），起點每小時換一條：額度比航線數少時（每輪約 6 次、8 條線），
-        排在後面的航線才不會整個月輪不到。每條線該查的都查完還有額度，就補同期資料最少的日子（filler）；
-        沒設 filler 時，不到 ROUTE_MIN_TRIPS 趟的航線用固定日期補滿。
+        排在後面的航線才不會整個月輪不到。預估會通知的（plan.first）各線先輪完，再輪其他的；它們抓到失敗的
+        頁面就馬上再查一次，晚三小時票可能就沒了（其他的不重查：跟改查另一趟花的額度一樣，沒有好處）。
+        每條線該查的都查完還有額度，就補同期資料最少的日子（filler）；沒設 filler 時，不到 ROUTE_MIN_TRIPS
+        趟的航線用固定日期補滿。
         """
         if not self._can_send():
             return
@@ -560,7 +565,10 @@ class Verifier:
             order = order[k:] + order[:k]
 
         def look_up(o, d, dep, ret, carriers, why):
-            self.check(o, d, dep, ret, carriers)
+            if (o, d, dep, ret) in self.plan.first:
+                self._insist("sweep_retries", o, d, dep, ret, carriers)
+            else:
+                self.check(o, d, dep, ret, carriers)
             self.stats["swept"] += 1
             self.stats["why"][why] = self.stats["why"].get(why, 0) + 1
             guess = self.plan.guess.get((o, d, dep, ret))
@@ -569,18 +577,20 @@ class Verifier:
                          self.plan.outcome(o, d, dep, ret))
 
         deadline = self.clock() + SWEEP_DEADLINE_S
-        while self._can_send() and self.clock() < deadline and any(queues.values()):
-            for o, d in order:
-                q = queues[(o, d)]
-                while q:
-                    dep, ret, carriers = q.pop(0)
-                    if not self.plan.resting(self.provider, o, d, dep, ret, RETRY_HOURS):
+        for urgent in (True, False):
+            part = {r: [t for t in q if ((*r, *t[:2]) in self.plan.first) == urgent] for r, q in queues.items()}
+            while self._can_send() and self.clock() < deadline and any(part.values()):
+                for o, d in order:
+                    q = part[(o, d)]
+                    while q:
+                        dep, ret, carriers = q.pop(0)
+                        if not self.plan.resting(self.provider, o, d, dep, ret, RETRY_HOURS):
+                            break
+                    else:
+                        continue
+                    look_up(o, d, dep, ret, carriers, self.plan.why.get((o, d, dep, ret), "固定日期"))
+                    if not self._can_send() or self.clock() >= deadline:
                         break
-                else:
-                    continue
-                look_up(o, d, dep, ret, carriers, self.plan.why.get((o, d, dep, ret), "固定日期"))
-                if not self._can_send() or self.clock() >= deadline:
-                    break
         tried: set = set()
         while self.filler and self._can_send() and self.clock() < deadline:
             trip = self.filler.next_trip(tried)

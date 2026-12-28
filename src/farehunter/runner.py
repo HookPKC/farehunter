@@ -229,10 +229,8 @@ def _sweep_alerts(store, cfg, now, line_budget, legs=None) -> int:
                      *trip, r["carriers"], r["price"], threshold)
             sent_count += 1
 
-    midnight_tw = now.astimezone(TW).replace(hour=0, minute=0, second=0, microsecond=0)
-    since_midnight = midnight_tw.astimezone(timezone.utc).isoformat(timespec="seconds")
     for ratio, verdict, daily_max, trip, r, seen_at in sorted(in_season, key=lambda h: h[0]):
-        if store.alerts_by_reason_since(*trip[:2], seasonal.REASON, since_midnight) >= daily_max:
+        if seasonal.sent_today(store, *trip[:2], now) >= daily_max:
             continue
         if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget, legs):
             log.info("同期低價警報：%s→%s %s~%s %s %.0f（同期中位數的 %.0f%%）",

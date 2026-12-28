@@ -23,10 +23,11 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, fields
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from . import official_fares
 from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS
+from .notify import TW
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +72,13 @@ def rule_from(route_cfg: dict) -> Rule | None:
         # config.yaml 的鍵另有測試把關（test_config_thresholds）。
         log.error("config 的 seasonal 有不認得的設定，已忽略：%s", "、".join(unknown))
     return Rule(**{k: v for k, v in raw.items() if k in known})
+
+
+def sent_today(store, o: str, d: str, now: datetime) -> int:
+    """這條線今天（台灣日期）已經發過幾則同期低價，對照 Rule.per_route_daily。"""
+    midnight = now.astimezone(TW).replace(hour=0, minute=0, second=0, microsecond=0)
+    return store.alerts_by_reason_since(o, d, REASON,
+                                        midnight.astimezone(timezone.utc).isoformat(timespec="seconds"))
 
 
 def _strictest(prices: list[float], base: float, rule: Rule, quantile: float, below: float,
