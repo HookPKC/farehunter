@@ -27,6 +27,7 @@ from . import calendar_hints
 from . import seasonal
 from . import sweep_plan
 from . import jetstar_calendar
+from . import kiwi_fares
 from . import official_fares
 from . import other_dates
 from . import tigerair_calendar
@@ -705,6 +706,13 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
                 log.info("官網線索：%s", {f"{o}-{d}": len(v) for (o, d), v in official_hints.items()})
             except Exception:
                 log.exception("官網線索意外失敗，本輪略過")
+            # Kiwi 公開查詢服務（ADR 0005，kiwi_fares）：每條線問一段出發日，補官網沒有的樂桃、酷航、泰獅航等。
+            # 價格只存在 kiwi_fares、只決定先查哪幾天；抓不到就照舊。
+            try:
+                summary["kiwi"] = kiwi_fares.collect(store, now, route_pairs)
+                log.info("Kiwi 本輪：%s", summary["kiwi"])
+            except Exception:
+                log.exception("Kiwi 線索意外失敗，本輪略過")
         # 多久重查、先查哪些（ADR 0007，sweep_plan）：各家巡檢共用一份，前一家查過的後一家就知道。
         plan = sweep_plan.SweepPlan(
             store, now, legs=legs,

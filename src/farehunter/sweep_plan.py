@@ -15,20 +15,22 @@
 （每次乘 RETRY_STEP，最多 WAIT_FAR 天）。只看自己這一家：原本「兩家都解析不到就 7 天都不查」，但 ScrapingAnt
 八成會失敗，Bright Data 剛好也碰到一次驗證頁就停查一週——2026-12-25 有 21 趟被擋，16 趟是前幾天才查到過價格的。
 
-**先查哪些**（queue）：官網最便宜的 → 接近門檻、該重查的 → Google 日曆線索（Picker）→ 看板每月最低 →
-快取裡估價在門檻 FAR 倍以內的（更貴的查了也不會通知：第一次查快取行程 91 次，一則都沒有）。還沒到期的
-不排；都查完還有額度，就由 gap_fill 去補同期資料最少的日子。
+**先查哪些**（queue）：預估會通知的線索（官網和 Kiwi，換算成 Google 價後在門檻 LIKELY 倍以內，越低的越前面）→
+其餘官網最便宜的 → 接近門檻、該重查的 → Google 日曆線索（Picker）→ 看板每月最低 → 快取裡估價在門檻 FAR 倍
+以內的（更貴的查了也不會通知：第一次查快取行程 91 次，一則都沒有）。還沒到期的不排；都查完還有額度，就由
+gap_fill 去補同期資料最少的日子。
 """
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 
-from . import official_fares, seasonal
+from . import kiwi_fares, official_fares, seasonal
 from .models import MAX_STAY_NIGHTS, MIN_STAY_NIGHTS
 
 DROP = 0.03                  # 官網降這麼多就馬上重查：這種重查有四成 Google 也降 5% 以上，沒降的只有一成
 NEAR = 1.10                  # 上次價格 ≤ 通知門檻 × 這個數＝接近門檻
 FAR = 1.25                   # 上次價格 > 通知門檻 × 這個數＝太貴，短期內很難降到門檻
+LIKELY = 1.05                # 線索換算後 ≤ 通知門檻 × 這個數＝很可能會通知，排最前面（Kiwi 24 趟：達標的都在 1.01 內）
 WAIT_NEAR = 1.5              # 隔 1.5–3 天重查換到通知的機率是隔天重查的兩倍；每日摘要看近幾天，也不會漏
 WAIT = 3.0
 WAIT_FAR = 7.0
@@ -37,7 +39,8 @@ RETRY_STEP = 4               # 失敗的頁面：第一次隔幾小時由各家�
 QUIET_DAYS = 0.75            # 一條線這麼久沒查到東西就保底排一趟（健康檢查規定 36 小時內要有新的實價）
 MIN_LEAD_DAYS = 2            # 同 brightdata_flights.MIN_LEAD_DAYS
 
-OFFICIAL, NEAR_LIMIT, PICKER, BOARD, CACHE, QUIET = "官網", "接近門檻", "Picker", "看板最低", "快取", "保底"
+OFFICIAL, KIWI = "官網", "Kiwi"
+NEAR_LIMIT, PICKER, BOARD, CACHE, QUIET = "接近門檻", "Picker", "看板最低", "快取", "保底"
 
 
 class Limits:
@@ -81,6 +84,7 @@ class SweepPlan:
         self._looks: dict = {}
         self._lows: dict = {}
         self.why: dict = {}                      # (出發地, 目的地, 去程日, 回程日) → 為什麼排進去
+        self.guess: dict = {}                    # 同上 → 線索換算的 Google 價（只有預估會通知的）
 
     # ---- 查過什麼 ----------------------------------------------------------------
 
@@ -121,13 +125,21 @@ class SweepPlan:
         wait = WAIT_FAR if ratio > FAR else WAIT if ratio > NEAR or watched else WAIT_NEAR
         return min(wait, WAIT) if (dep, ret) in self.board_lows(o, d) else wait
 
-    def due(self, o: str, d: str, dep: str, ret: str, cached: float | None = None) -> bool:
-        """這一趟現在該不該查：沒查過，或上次查完已經隔得夠久。"""
+    def due(self, o: str, d: str, dep: str, ret: str, cached: float | None = None,
+            at_most: float = WAIT_FAR) -> bool:
+        """這一趟現在該不該查：沒查過，或上次查完已經隔得夠久。at_most：最多隔幾天。"""
         look = self.looks(o, d).get((dep, ret))
         if look is None:
             return True
         age = _julian(self.now) - look[0]
-        return age >= self.wait_days(o, d, dep, ret, look, cached)
+        return age >= min(self.wait_days(o, d, dep, ret, look, cached), at_most)
+
+    def outcome(self, o: str, d: str, dep: str, ret: str) -> str:
+        """這一輪剛查完這趟，結果是什麼（寫 log 用）。"""
+        look = self.looks(o, d).get((dep, ret))
+        if look is None or _julian(self.now) - look[0] > 1e-3:
+            return "頁面失敗"
+        return "沒有直飛" if look[1] is None else f"{look[1]:,.0f}"
 
     def resting(self, provider: str, o: str, d: str, dep: str, ret: str, hours: float) -> bool:
         """這一家上次查這趟拿到失敗的頁面，還不到再試的時候。hours：第一次失敗後隔幾小時再試。"""
@@ -166,6 +178,26 @@ class SweepPlan:
                 out.append((ratio, dep, ret))
         return [(dep, ret) for _, dep, ret in sorted(out)]
 
+    def _likely(self, o: str, d: str, official) -> list[tuple[str, str, str, float]]:
+        """預估會通知的線索 [(哪一種, 去程日, 回程日, 換算的 Google 價)]，離門檻越近（或越低於）的越前面。
+        官網用含稅估價，Kiwi 打 GOOGLE_RATIO 折；Kiwi 同一個出發日只取最便宜的一種回程。"""
+        if self.limits is None:
+            return []
+        found = [(OFFICIAL, dep, ret, self.official(o, d, dep, ret)) for dep, ret in official]
+        earliest = (self.now.date() + timedelta(days=MIN_LEAD_DAYS)).isoformat()
+        since = (self.now - timedelta(hours=kiwi_fares.STALE_HOURS)).isoformat(timespec="seconds")
+        days = set()
+        for dep, ret, price in self.store.kiwi_fares(o, d, earliest, since):      # 同一天出發的，便宜的在前
+            if dep not in days:
+                days.add(dep)
+                found.append((KIWI, dep, ret, price * kiwi_fares.GOOGLE_RATIO))
+        ranked = []
+        for why, dep, ret, guess in found:
+            ratio = None if guess is None else self.limits.ratio(o, d, dep, guess)
+            if ratio is not None and ratio <= LIKELY:
+                ranked.append((ratio, dep, ret, why, guess))
+        return [(why, dep, ret, guess) for _, dep, ret, why, guess in sorted(ranked)]
+
     def _board(self, o: str, d: str, cached) -> list[tuple[str, str]]:
         """看板每月最低要顯示的行程：查過的最便宜那一趟；快取裡有更便宜、還沒查過的也查，換成實價。"""
         month = {dep[:7]: self.looks(o, d)[(dep, ret)][1] for dep, ret in self.board_lows(o, d)}
@@ -194,13 +226,16 @@ class SweepPlan:
         """
         cached = list(cached)
         info = {(dep, ret): (carriers, price) for dep, ret, carriers, price in reversed(cached)}
-        out, seen = [], set()
-        for why, trips in ((OFFICIAL, official), (NEAR_LIMIT, self.near_limit(o, d)), (PICKER, picker),
+        out, seen, likely = [], set(), self._likely(o, d, official)
+        self.guess.update({(o, d, dep, ret): guess for _, dep, ret, guess in likely})
+        for why, trips in (*((why, [(dep, ret)]) for why, dep, ret, _ in likely),
+                           (OFFICIAL, official), (NEAR_LIMIT, self.near_limit(o, d)), (PICKER, picker),
                            (BOARD, self._board(o, d, cached)),
                            (CACHE, [t[:2] for t in cached if self._worth(o, d, t[0], t[3])])):
             for dep, ret in trips:
                 carriers, price = info.get((dep, ret), (None, None))
-                if (dep, ret) in seen or not self.due(o, d, dep, ret, price):
+                # Kiwi 說很便宜、Google 上次查卻很貴的：照 Google 的，但最多隔 WAIT 天就再確認一次
+                if (dep, ret) in seen or not self.due(o, d, dep, ret, price, WAIT if why == KIWI else WAIT_FAR):
                     continue
                 seen.add((dep, ret))
                 self.why[(o, d, dep, ret)] = why
