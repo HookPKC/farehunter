@@ -650,30 +650,38 @@ class Store:
         return [price for _, price in self.recent_trips(origin, destination, depart_from, depart_to,
                                                         since, before, min_nights, max_nights)]
 
-    def recent_trips(self, origin: str, destination: str, depart_from: str, depart_to: str,
-                     since: str, before: str, min_nights: int, max_nights: int) -> list[tuple[str, float]]:
-        """出發日在 [depart_from, depart_to] 的各趟 [(出發日, 價格)]，取 [since, before) 內**最近一次**查到的
-        最低直飛 Google 實價。住 min～max 晚、出發日至少在觀測日 2 天後（跟警報條件一樣）。
+    def recent_trips(self, *where, **which) -> list[tuple[str, float]]:
+        """latest_trips 的 [(出發日, 價格)]。"""
+        return [(dep, price) for dep, _, price in self.latest_trips(*where, **which)]
+
+    def latest_trips(self, origin: str, destination: str, depart_from: str, depart_to: str,
+                     since: str, before: str, min_nights: int, max_nights: int, *,
+                     fare_class: str = "any", skip: tuple[str, ...] = ()) -> list[tuple[str, str, float]]:
+        """出發日在 [depart_from, depart_to] 的各趟 [(去程日, 回程日, 價格)]，取 [since, before) 內**最近一次**查到的
+        最低直飛 Google 實價。住 min～max 晚、出發日至少在觀測日 2 天後（跟警報條件一樣）。fare_class：any 全場
+        最低、full 傳統航空最低；skip：最低的是這些航空公司時不算（算廉航行情時跳過傳統航空）。
 
         不含 before 當下：要拿來判斷的那一筆不能算進自己的行情裡。"""
         rows = self.conn.execute(
-            """SELECT depart_date, price FROM (
-                 SELECT depart_date, price, ROW_NUMBER() OVER (
+            f"""SELECT depart_date, return_date, price FROM (
+                 SELECT depart_date, return_date, price, ROW_NUMBER() OVER (
                           PARTITION BY depart_date, return_date
                           ORDER BY julianday(observed_at) DESC) AS rk
                  FROM (SELECT depart_date, return_date, observed_at, MIN(price) AS price
                        FROM observations
-                       WHERE origin=? AND destination=? AND source='google' AND fare_class='any'
+                       WHERE origin=? AND destination=? AND source='google' AND fare_class=?
                          AND stops=0 AND return_date IS NOT NULL AND return_date != ''
                          AND depart_date BETWEEN ? AND ?
                          AND julianday(return_date) - julianday(depart_date) BETWEEN ? AND ?
                          AND depart_date >= date(observed_at, '+2 day')
                          AND julianday(observed_at) >= julianday(?)
                          AND julianday(observed_at) < julianday(?)
+                         AND COALESCE(carriers, '') NOT IN ({",".join("?" * len(skip))})
                        GROUP BY depart_date, return_date, observed_at))
                WHERE rk = 1""",
-            (origin, destination, depart_from, depart_to, min_nights, max_nights, since, before)).fetchall()
-        return [(r[0], r[1]) for r in rows]
+            (origin, destination, fare_class, depart_from, depart_to, min_nights, max_nights, since, before,
+             *skip)).fetchall()
+        return [tuple(r) for r in rows]
 
     def alerts_by_reason_since(self, origin: str, destination: str, reason: str, since: str) -> int:
         """這條線 since（含）之後以某個理由通知過幾則。"""
@@ -683,19 +691,14 @@ class Store:
             (origin, destination, reason, since)).fetchone()
         return int(row[0])
 
-    def full_floor(self, origin: str, destination: str, since: str, until: str,
-                   min_nights: int, max_nights: int) -> tuple[float | None, int]:
-        """[since, until) 寫入的傳統航空 Google 直飛實價的 (最低價, 筆數)；住 min～max 晚、
-        出發日至少在觀測日 2 天後（跟警報的條件一樣）。沒有資料時最低價是 None。"""
+    def season_alert_floor(self, origin: str, destination: str, reason: str, first: str, last: str,
+                           within_days: int) -> float | None:
+        """這條線出發日在 [first, last]、近 within_days 天以某個理由通知過的最低價；沒有就 None。"""
         row = self.conn.execute(
-            """SELECT MIN(price), COUNT(*) FROM observations
-               WHERE origin=? AND destination=? AND source='google' AND fare_class='full'
-                 AND stops=0 AND return_date IS NOT NULL AND return_date != ''
-                 AND julianday(return_date) - julianday(depart_date) BETWEEN ? AND ?
-                 AND depart_date >= date(observed_at, '+2 day')
-                 AND julianday(observed_at) >= julianday(?) AND julianday(observed_at) < julianday(?)""",
-            (origin, destination, min_nights, max_nights, since, until)).fetchone()
-        return row[0], row[1]
+            """SELECT MIN(price) FROM alerts WHERE origin=? AND destination=? AND reason=?
+               AND depart_date BETWEEN ? AND ? AND sent_at >= datetime('now', ?)""",
+            (origin, destination, reason, first, last, f"-{within_days} days")).fetchone()
+        return row[0]
 
     def google_rows_since(self, origin: str, destination: str, depart_date: str,
                           return_date: str, since: str, *, provider: str) -> list:

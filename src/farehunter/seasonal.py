@@ -81,13 +81,18 @@ def sent_today(store, o: str, d: str, now: datetime) -> int:
                                         midnight.astimezone(timezone.utc).isoformat(timespec="seconds"))
 
 
+def cheap_line(prices: list[float], quantile: float, below: float) -> tuple[float, float]:
+    """(這些價格裡，多少以下算便宜, 中位數)：最便宜的 quantile 以內，而且不超過中位數 × below。"""
+    n, ordered = len(prices), sorted(prices)
+    median = ordered[n // 2]
+    return min(ordered[max(0, int(quantile * n) - 1)], median * below), median
+
+
 def _strictest(prices: list[float], base: float, rule: Rule, quantile: float, below: float,
                official: bool) -> Threshold | None:
-    n, ordered = len(prices), sorted(prices)
-    cheapest = ordered[max(0, int(quantile * n) - 1)]
-    median = ordered[n // 2]
-    limit = min(base * rule.max_ratio, cheapest, median * below)
-    return Threshold(limit, median, n, official) if limit > base else None
+    cheap, median = cheap_line(prices, quantile, below)
+    limit = min(base * rule.max_ratio, cheap)
+    return Threshold(limit, median, len(prices), official) if limit > base else None
 
 
 def threshold(prices: list[float], base: float, rule: Rule, official=lambda: ()) -> Threshold | None:
@@ -110,12 +115,13 @@ def season(dep: str, rule: Rule) -> tuple[str, str]:
     return (day - window).isoformat(), (day + window).isoformat()
 
 
-def recent(store, route: dict, seen_at: datetime, rule: Rule, first: str, last: str) -> list[tuple[str, float]]:
-    """seen_at 之前 lookback_days 天查到、出發日在 [first, last] 的各趟最新實價 [(出發日, 價格)]。"""
+def recent(store, route: dict, seen_at: datetime, rule: Rule, first: str, last: str, **which) -> list[tuple[str, float]]:
+    """seen_at 之前 lookback_days 天查到、出發日在 [first, last] 的各趟最新實價 [(出發日, 價格)]。
+    which：只看哪一種票（storage.latest_trips 的 fare_class、skip）。"""
     return store.recent_trips(
         route["origin"], route["destination"], first, last,
         (seen_at - timedelta(days=rule.lookback_days)).isoformat(timespec="seconds"),
-        seen_at.isoformat(timespec="seconds"), MIN_STAY_NIGHTS, MAX_STAY_NIGHTS)
+        seen_at.isoformat(timespec="seconds"), MIN_STAY_NIGHTS, MAX_STAY_NIGHTS, **which)
 
 
 def official_season(legs: dict, route: dict, dep: str, seen_at: datetime, rule: Rule) -> list[float]:
