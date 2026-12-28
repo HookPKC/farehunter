@@ -770,8 +770,8 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
 
         # Telegram 每日摘要（daily_digest）：台灣時間早上那輪發給擁有者，不用 LINE。放在所有警報
         # 之後，摘要才算得到這輪的實價與警報。Aviasales 全滅的輪次不 commit，「今天發過」的紀錄
-        # 會消失、下一輪重發，所以不跑。
-        if not all_searches_failed(summary):
+        # 會消失、下一輪重發，所以不跑。config 的 defaults.daily_digest 設 false 就不發。
+        if defaults.get("daily_digest", True) and not all_searches_failed(summary):
             try:
                 summary["digest"] = daily_digest.maybe_send(store, cfg["routes"], now,
                                                              trip_watch.trips(cfg))
