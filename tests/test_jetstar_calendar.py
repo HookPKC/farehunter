@@ -80,7 +80,7 @@ def test_fetch_asks_for_one_direction_with_fees_included():
     (url, kw), = s.calls
     p = kw["params"]
     assert url == jc.API_URL and (p["departures"], p["arrivals"], p["from"], p["end"]) == (*OKA, _d(2), _d(180))
-    assert p["includeFees"] == "true" and "farehunter" in kw["headers"]["User-Agent"]
+    assert p["includeFees"] == "true" and "fare-check" in kw["headers"]["User-Agent"]
 
 
 def test_a_direction_without_any_schedule_is_empty_not_an_error():

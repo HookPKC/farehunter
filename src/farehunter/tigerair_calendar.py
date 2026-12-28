@@ -33,7 +33,7 @@ API_URL = "https://api-book.tigerairtw.com/api/cms/station-daily-prices/{station
 #: 我們的航線都從這兩個機場出發；一個機場的回應含進出兩個方向。
 STATIONS = ("TPE", "KHH")
 HEADERS = {"Accept": "application/json", "Referer": "https://www.tigerairtw.com/",
-           "User-Agent": "farehunter (+github actions; 2 requests/hour)"}
+           "User-Agent": "fare-check/1.0"}
 CONNECT_TIMEOUT_S = 10
 READ_TIMEOUT_S = 30          # 實測約 1 秒；虎航卡住時不拖長整輪
 PAUSE_S = 1.0                # 兩個機場之間停一下
