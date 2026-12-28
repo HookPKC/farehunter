@@ -152,9 +152,11 @@ def test_a_down_service_is_left_alone_for_a_few_hours(st):
     assert len(asked) == 5
 
 
-def test_one_bad_route_does_not_stop_the_rest(st):
-    stats, asked = _collect(st, fail=[NRT], routes=[NRT, KIX, ("TPE", "OKA")])
-    assert len(asked) == 3 and (stats["ok"], stats["errors"]) == (2, 1) and st.exhaustion(kf.NAME) is None
+def test_scattered_failures_do_not_stop_the_rest(st):
+    cts, oka = ("TPE", "CTS"), ("TPE", "OKA")
+    stats, asked = _collect(st, fail=[NRT, cts], routes=[NRT, KIX, cts, oka])        # 錯、對、錯、對：沒有連續兩次
+    assert asked == [NRT, KIX, cts, oka] and (stats["ok"], stats["errors"]) == (2, 2)
+    assert st.exhaustion(kf.NAME) is None
 
 
 # ---- 排隊：預估會通知的先查 -------------------------------------------------------------
