@@ -79,8 +79,9 @@ config.yaml ──> runner ──> Aviasales Data API ──> parse ──> SQLi
 或是同期低價（`seasonal`）時，也會發「已驗證」警報——只限 `config.yaml` 裡開了 `sweep_alerts: true` 的航線
 （目前八條線全開），住 3–7 晚，去重跟一般警報共用。
 
-傳統航空（非廉航）另有特價警報：比該線近 14 天傳統航空最低價再便宜 5% 才發，`config.yaml` 的
-`defaults.full_alerts` 打開才會發（2026-11-22 寫好，2026-12-10 起打開）。
+傳統航空（華航、長榮、星宇、國泰等）另有特價警報：比傳統航空同期平常價便宜 12% 以上、是最便宜的一成，而且最多比廉航
+平常價貴 3,000（傳統航空多半含託運行李）才發；同一條線差不多時間出發的，14 天內只說一次。`config.yaml` 的
+`defaults.full_alerts` 打開才會發（ADR 0006 文末）。
 
 ### 去重
 

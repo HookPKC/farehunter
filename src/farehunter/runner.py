@@ -27,6 +27,7 @@ from . import calendar_hints
 from . import seasonal
 from . import sweep_plan
 from . import jetstar_calendar
+from . import full_fares
 from . import kiwi_fares
 from . import official_fares
 from . import other_dates
@@ -173,6 +174,29 @@ SWEEP_ALERT_MIN_LEAD_DAYS = 2
 EXTERNAL_PROVIDERS = ("serpapi", "scrapedo")
 
 
+def _fresh_trips(store, now: datetime, routes, fare_class: str = "any") -> dict:
+    """這一輪可以拿來發通知的 Google 直飛實價：{(出發地, 目的地, 去程日, 回程日): (row, 查到的時間)}。
+
+    本輪巡檢查到的，加上 EXTERNAL_PROVIDERS 在 CANDIDATE_SLA_HOURS 內寫入的。只留 routes 裡的航線、住
+    MIN～MAX_STAY_NIGHTS 晚、出發日至少 SWEEP_ALERT_MIN_LEAD_DAYS 天後。同一趟以最新一次查到的為準（別的排程
+    查到的低價可能這一輪已經漲回去）；同一次查到好幾筆取最便宜。"""
+    stamp = now.isoformat(timespec="seconds")
+    recent = (now - timedelta(hours=price_state.CANDIDATE_SLA_HOURS)).isoformat(timespec="seconds")
+    earliest = (now.date() + timedelta(days=SWEEP_ALERT_MIN_LEAD_DAYS)).isoformat()
+    rows = [(r, now) for r in store.google_rows_at(stamp, SWEEP_PROVIDERS, fare_class)]
+    rows += [(r, _utc(r["observed_at"]))
+             for r in store.google_rows_between(recent, stamp, EXTERNAL_PROVIDERS, fare_class)]
+    best: dict = {}
+    for r, seen_at in rows:
+        key = (r["origin"], r["destination"])
+        if key not in routes or r["depart_date"] < earliest or not stay_ok(r["depart_date"], r["return_date"]):
+            continue
+        trip = (*key, r["depart_date"], r["return_date"])
+        if trip not in best or (seen_at, -r["price"]) > (best[trip][1], -best[trip][0]["price"]):
+            best[trip] = (r, seen_at)
+    return best
+
+
 def _sweep_alerts(store, cfg, now, line_budget, legs=None) -> int:
     """巡檢查到的直飛實價夠便宜就發警報（只限 config 開了 sweep_alerts 的航線）。
 
@@ -194,27 +218,9 @@ def _sweep_alerts(store, cfg, now, line_budget, legs=None) -> int:
               if r.get("sweep_alerts") and r.get("absolute_threshold")}
     if not routes:
         return 0
-    stamp = now.isoformat(timespec="seconds")
-    recent = (now - timedelta(hours=price_state.CANDIDATE_SLA_HOURS)).isoformat(timespec="seconds")
-    earliest = (now.date() + timedelta(days=SWEEP_ALERT_MIN_LEAD_DAYS)).isoformat()
-    rows = [(r, now) for r in store.google_rows_at(stamp, SWEEP_PROVIDERS)]
-    rows += [(r, _utc(r["observed_at"]))
-             for r in store.google_rows_between(recent, stamp, EXTERNAL_PROVIDERS)]
-    best: dict = {}
-    for r, seen_at in rows:
-        key = (r["origin"], r["destination"])
-        if key not in routes or r["depart_date"] < earliest:
-            continue
-        if not stay_ok(r["depart_date"], r["return_date"]):
-            continue
-        trip = (*key, r["depart_date"], r["return_date"])
-        # 同一趟以最新一次查到的為準（別的排程查到的低價可能這一輪已經漲回去）；同一次查到好幾筆取最便宜
-        if trip not in best or (seen_at, -r["price"]) > (best[trip][1], -best[trip][0]["price"]):
-            best[trip] = (r, seen_at)
-
     sent_count = 0
     in_season = []
-    for trip, (r, seen_at) in sorted(best.items(), key=lambda kv: kv[0]):
+    for trip, (r, seen_at) in sorted(_fresh_trips(store, now, routes).items(), key=lambda kv: kv[0]):
         route = routes[trip[:2]]
         threshold = route["absolute_threshold"]
         if r["price"] > threshold:
@@ -259,9 +265,11 @@ def _seasonal_hit(store, route: dict, trip: tuple, r, seen_at: datetime, legs=No
     return ratio, verdict, rule.per_route_daily
 
 
-def _other_dates(store, legs, now: datetime, trip: tuple, price: float) -> list:
+def _other_dates(store, legs, now: datetime, trip: tuple, price: float, fare_class: str = "any") -> list:
     """通知最後列的「同價位的其他日期」。只是加分項：算不出來就不列，通知照發。"""
     try:
+        if fare_class == "full":
+            return full_fares.others(store, now, *trip[:3], price)
         return other_dates.find(store, legs or {}, now, *trip, price)
     except Exception:
         log.exception("同價位的其他日期算不出來，通知照發: %s→%s %s", *trip[:3])
@@ -269,13 +277,13 @@ def _other_dates(store, legs, now: datetime, trip: tuple, price: float) -> list:
 
 
 def _send_sweep_alert(store, trip: tuple, r, seen_at: datetime, now: datetime,
-                      verdict: Verdict, line_budget, legs=None) -> bool:
+                      verdict: Verdict, line_budget, legs=None, fare_class: str = "any") -> bool:
     """發一則巡檢警報並記下；去重擋下、沒送出去都回 False。seen_at＝這個實價被查到的時間；
-    legs＝本輪的官網單程價（列「同價位的其他日期」用）。"""
+    legs＝本輪的官網單程價（列「同價位的其他日期」用）；fare_class：any 全場最低、full 傳統航空。"""
     o, d, dep, ret = trip
     offer = Offer(origin=o, destination=d, depart_date=dep, return_date=ret,
                   price=r["price"], currency=r["currency"], carriers=r["carriers"],
-                  stops=0, duration="", fare_class="any", source="google",
+                  stops=0, duration="", fare_class=fare_class, source="google",
                   provider=r["provider"])
     observed = _as_observation(offer, seen_at)
     pstate = price_state.resolve_alert_price(observed, now, authoritative=observed)
@@ -286,7 +294,7 @@ def _send_sweep_alert(store, trip: tuple, r, seen_at: datetime, now: datetime,
             or _same_departure_no_news(store, offer, pstate, verdict)):
         return False
     sent = notify(offer, verdict, pstate, line_budget=line_budget,
-                  others=_other_dates(store, legs, now, trip, offer.price))
+                  others=_other_dates(store, legs, now, trip, offer.price, fare_class))
     if not sent and channels_configured():
         log.error("巡檢警報發送失敗，下一輪巡檢查到時再發: %s→%s %s", o, d, dep)
         store.note_notify_failure()
@@ -298,77 +306,28 @@ def _send_sweep_alert(store, trip: tuple, r, seen_at: datetime, now: datetime,
     return True
 
 
-#: 傳統航空特價警報（_full_alerts）：比這條線近 FULL_FLOOR_DAYS 天傳統航空的最低價再便宜
-#: FULL_DROP_PCT% 才發；近期資料不到 FULL_MIN_HISTORY 筆的線不判斷。
-FULL_FLOOR_DAYS = 14
-FULL_DROP_PCT = 5.0
-FULL_MIN_HISTORY = 30
-
-
-def _full_alerts(store, cfg, now, line_budget) -> int:
-    """傳統航空（非廉航）特價警報：這一輪巡檢查到的傳統航空 Google 直飛實價，比這條線近 14 天
-    的最低價再便宜 5% 以上就發（2026-11-22 使用者決定；config 的 defaults.full_alerts 打開才發，
-    預設關，12/1 LINE 額度重置後再開）。
-
-    不用固定門檻：傳統航空的價格擠在很窄的區間（KHH-OKA 最便宜 6 個價位都在 9,002–9,074），又跟
-    季節走，固定門檻差一點就從每月 2 則跳到 15 則以上。改成跟自己近 14 天的最低價比，門檻會自己跟著
-    季節移動；只有真的降價（新的票價艙等）才響。11/16–11/22 回測 0 則（那週沒有特價）。
-    其餘跟巡檢警報一樣：本身是 Google 實價、當「已驗證」；住 MIN～MAX_STAY_NIGHTS 晚、出發至少 2 天後；同一趟這輪
-    只取最便宜的一筆；去重共用（同一趟、同航空 30 天一次，除非再便宜 10%）。
-    """
+def _full_alerts(store, cfg, now, line_budget, legs=None) -> int:
+    """傳統航空（非廉航）特價警報（2026-11-22；2026-12-28 改成跟自己的同期比）：什麼叫便宜、多久不重複見
+    full_fares。config 的 defaults.full_alerts 打開才發。其餘跟巡檢警報一樣：本身是 Google 實價、當「已驗證」；
+    同一輪有好幾趟時先發比平常便宜最多的。legs＝本輪的官網單程價（廉航行情不夠多時用）。"""
     defaults = cfg.get("defaults", {})
     if not defaults.get("full_alerts"):
         return 0
-    routes = {(r["origin"], r["destination"]) for r in cfg["routes"]}
-    stamp = now.isoformat(timespec="seconds")
-    since = (now - timedelta(days=FULL_FLOOR_DAYS)).isoformat(timespec="seconds")
-    earliest = (now.date() + timedelta(days=SWEEP_ALERT_MIN_LEAD_DAYS)).isoformat()
-    best: dict = {}
-    for r in store.google_rows_at(stamp, SWEEP_PROVIDERS, fare_class="full"):
-        key = (r["origin"], r["destination"])
-        if key not in routes or r["depart_date"] < earliest:
-            continue
-        if not stay_ok(r["depart_date"], r["return_date"]):
-            continue
-        trip = (*key, r["depart_date"], r["return_date"])
-        if trip not in best or r["price"] < best[trip]["price"]:
-            best[trip] = r
-    floors: dict = {}
+    routes = {(r["origin"], r["destination"]): {**defaults, **r} for r in cfg["routes"]}
+    found = []
+    for trip, (r, seen_at) in _fresh_trips(store, now, routes, "full").items():
+        deal = full_fares.judge(store, routes[trip[:2]], trip[2], r["price"], seen_at, legs)
+        if deal is not None:
+            found.append((r["price"] / deal.usual, trip, r, seen_at, deal))
     sent_count = 0
-    for (o, d, dep, ret), r in sorted(best.items()):
-        if (o, d) not in floors:
-            floors[(o, d)] = store.full_floor(o, d, since, stamp, MIN_STAY_NIGHTS, MAX_STAY_NIGHTS)
-        floor, n = floors[(o, d)]
-        if floor is None or n < FULL_MIN_HISTORY:
+    for ratio, trip, r, seen_at, deal in sorted(found, key=lambda x: x[:2]):
+        if full_fares.told(store, routes[trip[:2]], trip[2], r["price"]):
             continue
-        if r["price"] > floor * (1 - FULL_DROP_PCT / 100.0):
-            continue
-        offer = Offer(origin=o, destination=d, depart_date=dep, return_date=ret,
-                      price=r["price"], currency=r["currency"], carriers=r["carriers"],
-                      stops=0, duration="", fare_class="full", source="google",
-                      provider=r["provider"])
-        pstate = _resolve_state(store, offer, now, authoritative=offer)
-        if pstate.state != price_state.VERIFIED:
-            continue
-        verdict = Verdict(True, "full_drop",
-                          f"傳統航空 {r['price']:,.0f} {r['currency']} ≤ 近 {FULL_FLOOR_DAYS} 天最低 "
-                          f"{floor:,.0f} 再低 {FULL_DROP_PCT:.0f}%")
-        csig = price_state.carrier_signature(offer.carriers)
-        if (_already_alerted(store, offer, pstate, verdict, csig)
-                or _same_departure_no_news(store, offer, pstate, verdict)):
-            continue
-        sent = notify(offer, verdict, pstate, line_budget=line_budget)
-        if not sent and channels_configured():
-            log.error("傳統航空警報發送失敗，下一輪查到時再發: %s→%s %s", o, d, dep)
-            store.note_notify_failure()
-            continue
-        store.record_alert(o, d, dep, pstate.selected_price, verdict.reason,
-                           return_date=ret, carrier_signature=csig,
-                           price_source=pstate.selected_source, price_status=pstate.state,
-                           reference_price=None, reference_observed_at=None)
-        log.info("傳統航空警報：%s→%s %s~%s %s %.0f（近 %d 天最低 %.0f）",
-                 o, d, dep, ret, offer.carriers, r["price"], FULL_FLOOR_DAYS, floor)
-        sent_count += 1
+        verdict = Verdict(True, full_fares.REASON, deal.detail(r["price"], r["currency"]))
+        if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget, legs, fare_class="full"):
+            log.info("傳統航空警報：%s→%s %s~%s %s %.0f（傳統航空同期中位數的 %.0f%%）",
+                     *trip, r["carriers"], r["price"], ratio * 100)
+            sent_count += 1
     return sent_count
 
 
@@ -794,7 +753,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
             except Exception:
                 log.exception("巡檢警報意外失敗，本輪略過")
             try:
-                n = _full_alerts(store, cfg, now, line_budget)
+                n = _full_alerts(store, cfg, now, line_budget, legs)
                 if n:
                     summary["full_alerts"] = n
                     summary["alerts"] += n
