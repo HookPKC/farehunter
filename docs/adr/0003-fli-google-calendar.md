@@ -22,7 +22,7 @@
 | 來源 | 結果 | 判定 |
 |---|---|---|
 | **fli**（PyPI `flights` 0.9.0，Google Flights 內部 RPC） | 日曆一次請求＝一條航線 61 天直飛來回價；8 航線 × 300 天 40 次請求約 4 分鐘；日曆價與即時查詢 6/6 一致，與 SerpAPI 參考價全部一致（KHH-NGO 12/07 14,891、KHH-CTS 11/13 11,094、TPE-NRT 11/29 11,426） | **採用（觀察中）** |
-| Kiwi 公開 MCP（`mcp.kiwi.com`，不需金鑰） | 10/10 成功，8 航線都有含稅價，與 Google 接近（KHH-NGO 14,986 vs 14,891），±3 天彈性，每次最多 15 筆 | 備援候選：官方開給 AI 代理用的端點，ToS 風險最低 |
+| Kiwi 公開 MCP（`mcp.kiwi.com`，不需金鑰） | 10/10 成功，8 航線都有含稅價，與 Google 接近（KHH-NGO 14,986 vs 14,891），±3 天彈性，每次最多 15 筆 | 備援候選：官方開給 AI 代理用的端點，ToS 風險最低（**2026-12-28 起接成巡檢線索**，ADR 0005 文末） |
 | 台灣虎航官網日曆（`station-daily-prices`） | 一次請求＝該機場出發所有虎航航線、雙向、一年份每日價；KHH-NGO 159 天 | 不採用：只有虎航、未稅、單程，換算成來回含稅價要另一套語意 |
 | fast-flights 3.1.0（Google Flights HTML） | 價格正確，但單次成功率 50–83%，沒有日曆 | 不如 fli |
 | Trip.com 日曆（`GetLowPriceInCalender`） | 有資料，但 TPE-NRT 回空 | 不可靠 |

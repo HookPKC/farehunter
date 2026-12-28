@@ -128,6 +128,18 @@ CREATE TABLE IF NOT EXISTS calendar_hints (
     PRIMARY KEY (origin, destination, depart_date, return_date)
 );
 
+-- Kiwi 線索（kiwi_fares.py）：Kiwi 上去回都直飛的來回價。**不是 Google 的價格**，只用來決定巡檢先查
+-- 哪幾天；價格、看板、警報、統計都不讀這張表。每段出發日整批換新，最多幾百筆。
+CREATE TABLE IF NOT EXISTS kiwi_fares (
+    origin      TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    depart_date TEXT NOT NULL,
+    return_date TEXT NOT NULL,
+    price       REAL NOT NULL,
+    fetched_at  TEXT NOT NULL,
+    PRIMARY KEY (origin, destination, depart_date, return_date)
+);
+
 -- 虎航官網日曆（tigerair_calendar.py）：每日**單程、未稅**最低價，同一格只在價格變了才寫一筆
 -- （看特賣怎麼出現）。不是來回實價：價格、看板、警報、統計都不讀這張表。
 CREATE TABLE IF NOT EXISTS tigerair_fares (
@@ -787,6 +799,22 @@ class Store:
                WHERE origin=? AND destination=? AND depart_date >= ?
                  AND julianday(fetched_at) >= julianday(?)
                ORDER BY price, depart_date""", (origin, destination, earliest, since))]
+
+    def record_kiwi_fares(self, origin: str, destination: str, first: str, last: str,
+                          trips: list[tuple[str, str, float]], fetched_at: str) -> None:
+        """出發日在 [first, last] 的 Kiwi 線索整批換成 trips（去程日, 回程日, 價格）；順手清掉已出發的。"""
+        self.conn.execute("DELETE FROM kiwi_fares WHERE depart_date < ? OR (origin=? AND destination=?"
+                          " AND depart_date BETWEEN ? AND ?)", (fetched_at[:10], origin, destination, first, last))
+        self.conn.executemany("INSERT INTO kiwi_fares VALUES (?, ?, ?, ?, ?, ?)",
+                              [(origin, destination, dep, ret, float(p), fetched_at) for dep, ret, p in trips])
+        self.conn.commit()
+
+    def kiwi_fares(self, origin: str, destination: str, earliest: str, since: str) -> list[tuple[str, str, float]]:
+        """出發日 ≥ earliest、since 之後抓到的 Kiwi 線索 [(去程日, 回程日, 價格)]。"""
+        return [tuple(r) for r in self.conn.execute(
+            """SELECT depart_date, return_date, price FROM kiwi_fares
+               WHERE origin=? AND destination=? AND depart_date >= ? AND julianday(fetched_at) >= julianday(?)
+               ORDER BY depart_date, price""", (origin, destination, earliest, since))]
 
     def record_monitor_run(self, started_at: str) -> None:
         self.conn.execute("INSERT INTO monitor_runs (started_at) VALUES (?)", (started_at,))

@@ -563,6 +563,10 @@ class Verifier:
             self.check(o, d, dep, ret, carriers)
             self.stats["swept"] += 1
             self.stats["why"][why] = self.stats["why"].get(why, 0) + 1
+            guess = self.plan.guess.get((o, d, dep, ret))
+            if guess is not None:
+                log.info("線索（%s）%s→%s %s~%s：預估 %s，Google %s", why, o, d, dep, ret, f"{guess:,.0f}",
+                         self.plan.outcome(o, d, dep, ret))
 
         deadline = self.clock() + SWEEP_DEADLINE_S
         while self._can_send() and self.clock() < deadline and any(queues.values()):

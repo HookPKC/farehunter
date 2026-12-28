@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from farehunter import cheap_days as _cheap_days
 from farehunter import jetstar_calendar as _jetstar
+from farehunter import kiwi_fares as _kiwi
 from farehunter import tigerair_calendar as _tigerair
 
 #: 清掉所有可能讓測試真的連外的金鑰。新增付費 API 時記得加進來。
@@ -102,6 +103,17 @@ def _no_real_jetstar(monkeypatch):
     """捷星官網同樣不用金鑰，理由跟虎航一樣：測試一律抓不到，要測結果的明確傳 fetcher=。"""
     monkeypatch.setattr(_jetstar, "fetch", _jetstar_offline)
     monkeypatch.setattr(_jetstar, "PAUSE_S", 0)
+
+
+def _kiwi_offline(*a, **k):
+    raise _kiwi.KiwiError("tests never ask Kiwi")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_kiwi(monkeypatch):
+    """Kiwi 公開查詢服務也不用金鑰，同上。"""
+    monkeypatch.setattr(_kiwi, "fetch", _kiwi_offline)
+    monkeypatch.setattr(_kiwi, "PAUSE_S", 0)
 
 
 def google_page(title: str, results=None) -> str:
