@@ -75,6 +75,14 @@ def test_the_question_asks_for_exactly_what_we_notify_about():
     assert "farehunter" not in json.dumps([body, headers]).lower()
 
 
+def test_no_outside_service_is_told_the_project_name():
+    """不用金鑰的來源只靠識別字串辨識我們：寫用途就好，不寫專案或個人名稱。"""
+    from farehunter import jetstar_calendar, tigerair_calendar
+    for module in (kf, jetstar_calendar, tigerair_calendar):
+        agent = module.HEADERS["User-Agent"].lower()
+        assert agent.startswith("fare-check") and "farehunter" not in agent and "hook" not in agent, module.__name__
+
+
 def test_both_response_formats_are_understood():
     trips = [_trip("2027-01-05", "2027-01-10", 8460)]
     for sse in (False, True):

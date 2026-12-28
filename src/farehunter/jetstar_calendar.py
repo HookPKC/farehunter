@@ -26,9 +26,10 @@ import requests
 log = logging.getLogger(__name__)
 
 API_URL = "https://digitalapi.jetstar.com/v1/farecache/flights/batch/availability-with-fareclasses"
+#: 識別字串不寫專案名稱。這個寫法是實測出來的：fare-check/1.0、Mozilla/5.0 (compatible; …) 都會被晾到逾時（2026-12-28）
 HEADERS = {"Accept": "application/json", "culture": "en-AU", "Origin": "https://www.jetstar.com",
            "Referer": "https://www.jetstar.com/au/en/home",
-           "User-Agent": "farehunter (+github actions; 8 requests/hour)"}
+           "User-Agent": "fare-check (+github actions; 8 requests/hour)"}
 #: 我們的航線裡捷星有直飛的：近 30 天 Google 查得到捷星的就這四條
 ROUTES = (("KHH", "NRT"), ("KHH", "OKA"), ("TPE", "NRT"), ("TPE", "KIX"))
 HORIZON_DAYS = 180           # 一次請求最遠試過 180 天，約 0.5 秒
