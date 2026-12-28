@@ -23,6 +23,8 @@ defaults:
   # 同一條線差不多時間出發的 14 天內只說一次。2026-12-10 使用者確認打開；2026-12-28 改成這套規則（原本要破
   # 近 14 天新低，18 天一則都沒有）。LINE 照一般規則（同一條線 3 天內廣播過就只發 Telegram，不分廉航、傳統航空）。
   full_alerts: true
+  # 每天早上發到 Telegram 的行情摘要（daily_digest.py）。2026-12-28 使用者很少看，關掉；想打開就改成 true。
+  daily_digest: false
   pause_seconds: 0.6
   # 同期低價（seasonal.py，2026-12-23，ADR 0006）：固定門檻照某一段時間的價格定，換季就過期。這裡拿
   # 「出發日前後 window_days 天、近 lookback_days 天查到的 Google 直飛實價」當行情，三個條件都成立就

@@ -188,10 +188,10 @@ def test_departed_or_no_trips_add_nothing(tmp_path):
 
 # ---- runner ------------------------------------------------------------------------
 
-def _run(tmp_path, monkeypatch, now, extra=""):
+def _run(tmp_path, monkeypatch, now, extra="", defaults=""):
     cfg = tmp_path / "config.yaml"
     cfg.write_text(
-        "defaults:\n  currency: twd\n  months_ahead: 1\n  pause_seconds: 0\n"
+        "defaults:\n  currency: twd\n  months_ahead: 1\n  pause_seconds: 0\n" + defaults +
         "routes:\n  - origin: KHH\n    destination: OKA\n    absolute_threshold: 5000\n" + extra,
         encoding="utf-8")
     monkeypatch.setattr(runner_mod, "TravelpayoutsClient",
@@ -212,6 +212,13 @@ def test_the_morning_run_sends_the_digest(tmp_path, monkeypatch):
     summary = _run(tmp_path, monkeypatch, NOW)
     assert summary["digest"] == {"sent": True, "skipped": ""}
     assert len(sent) == 1 and sent[0].startswith("☀️ FareHunter 每日行情")
+
+
+def test_the_digest_can_be_switched_off(tmp_path, monkeypatch):
+    sent = []
+    _telegram(monkeypatch, sent)
+    summary = _run(tmp_path, monkeypatch, NOW, defaults="  daily_digest: false\n")
+    assert sent == [] and "digest" not in summary and summary["health"] is not None
 
 
 def test_a_broken_digest_does_not_stop_the_run(tmp_path, monkeypatch):
