@@ -94,6 +94,7 @@ def test_both_response_formats_are_understood():
 @pytest.mark.parametrize("session", [
     _Session("oops", 500), _Session("<html>"), _Session("{}"), _Session('{"error": {"message": "slow down"}}'),
     _Session('{"result": {"isError": true, "content": []}}'), _Session('{"result": {"structuredContent": {"itineraries": 5}}}'),
+    _Session('{"result": {"structuredContent": {"itineraries": [], "error": "busy"}}}'),
     _Session(error=requests.ReadTimeout("x")), _Session(error=requests.ConnectionError("x"))])
 def test_anything_unexpected_is_one_kind_of_error(session):
     with pytest.raises(kf.KiwiError):
@@ -112,7 +113,7 @@ def test_every_trip_is_checked_because_unknown_parameters_are_silently_ignored()
                                                          ("2027-02-03", "2027-02-10", 9100.0)]
     with pytest.raises(kf.KiwiError):                # 整批都不合：多半是參數又改名、條件被忽略
         kf.parse(bad, first, last)
-    assert kf.parse([], first, last) == []           # 真的沒有班次不算錯
+    assert kf.parse([], first, last) == []           # 沒有班次不算錯
 
 
 # ---- 輪流問、慢慢問 -----------------------------------------------------------------
@@ -124,13 +125,15 @@ def test_four_hours_cover_four_months_without_gaps():
     assert (spans[-1][1] - spans[0][0]).days + 1 == 120
 
 
-def _collect(st, now=NOW, fail=(), routes=(NRT, KIX), price=9000):
+def _collect(st, now=NOW, fail=(), routes=(NRT, KIX), price=9000, empty=()):
     asked = []
 
     def fetch(o, d, first, last):
         asked.append((o, d))
         if fail is True or (o, d) in fail:
             raise kf.KiwiError("HTTP 500")
+        if empty is True or (o, d) in empty:
+            return []
         day = first.isoformat()
         return [_trip(day, (first + timedelta(days=5)).isoformat(), price)]
     return kf.collect(st, now, routes, fetcher=fetch), asked
@@ -138,7 +141,7 @@ def _collect(st, now=NOW, fail=(), routes=(NRT, KIX), price=9000):
 
 def test_each_window_is_replaced_as_a_whole_and_the_others_stay(st):
     stats, asked = _collect(st)
-    assert stats == {"requests": 2, "ok": 2, "trips": 2, "errors": 0, "skipped": ""} and asked == [NRT, KIX]
+    assert stats == {"requests": 2, "ok": 2, "trips": 2, "empty": 0, "errors": 0, "skipped": ""} and asked == [NRT, KIX]
     first = kf.window(NOW)[0].isoformat()
     _collect(st, NOW + timedelta(hours=1), price=9500)
     _collect(st, NOW + timedelta(hours=4), price=8000)
@@ -158,6 +161,17 @@ def test_a_down_service_is_left_alone_for_a_few_hours(st):
     assert back["ok"] == 5 and st.exhaustion(kf.NAME) is None
     _, asked = _collect(st, NOW + timedelta(hours=kf.RETRY_HOURS + 1), routes=many)
     assert len(asked) == 5
+
+
+def test_an_empty_answer_never_wipes_the_hints_we_have(st):
+    """問太快時 Kiwi 回的就是空清單，跟沒有班次分不出來：舊線索留著，別條線照問，但不算問到。"""
+    _collect(st)
+    four = [NRT, KIX, ("TPE", "CTS"), ("TPE", "OKA")]
+    stats, asked = _collect(st, NOW + timedelta(hours=4), empty=four[:3], routes=four)
+    assert asked == four and (stats["ok"], stats["empty"], stats["errors"]) == (1, 3, 0)
+    assert [r[2] for r in st.kiwi_fares(*NRT, _d(2), "2026-01-01")] == [9000.0] and st.exhaustion(kf.NAME) is None
+    stats, _ = _collect(st, NOW + timedelta(hours=5), empty=True)                    # 整輪都空的：一定有問題，先休息
+    assert stats["empty"] == 2 and _collect(st, NOW + timedelta(hours=6))[0]["skipped"] == "failing"
 
 
 def test_scattered_failures_do_not_stop_the_rest(st):

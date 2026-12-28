@@ -12,6 +12,9 @@ google-flights2 的日曆線索（Picker）又在 2026-12-24 壞掉。Kiwi.com �
 連續失敗 GIVE_UP 次這輪就不再問，整輪都失敗就隔 RETRY_HOURS 再試。舊線索過了 STALE_HOURS 就不用，
 服務停掉時自然退回沒有 Kiwi 的做法。
 
+**一個一個問，不要平行**：問太快時它不報錯，只回空的清單（2026-12-28：三個同時問，80 次有 42 次是空的；一個接一個、
+間隔 0.5 秒，連問 56 次都正常）。跟「真的沒有班次」長得一樣，所以空的一律當作沒回答：舊線索留著，另外計數。
+
 端點：POST https://mcp.kiwi.com（MCP over HTTP，JSON-RPC 2.0，不用登入），工具 search-flight。參數名稱改過
 （2026-10 的 curr、departureDateFlexRange 現在不認得，會被默默忽略），所以回來的每一筆都要核對幣別、直飛、
 日期和晚數；整批都不對就當失敗，不要拿錯的線索去查。
@@ -90,7 +93,10 @@ def _itineraries(text: str) -> list:
         found = result.get("structuredContent")
         if found is None:
             found = json.loads(next(c["text"] for c in result["content"] if c.get("type") == "text"))
-        found = found["itineraries"] if isinstance(found, dict) else found
+        if isinstance(found, dict):
+            if found.get("error"):
+                raise KiwiError(f"search error: {str(found['error'])[:160]}")
+            found = found["itineraries"]
     except (ValueError, KeyError, TypeError, AttributeError, StopIteration):
         raise KiwiError("unexpected body shape") from None
     if not isinstance(found, list):
@@ -120,9 +126,10 @@ def parse(itineraries: list, first: date, last: date) -> list[tuple[str, str, fl
 def collect(store, now: datetime, routes, *, fetcher=None, pause=None) -> dict:
     """每條線問這一輪的那一段，寫進 kiwi_fares（同一段整批換新）。回傳統計。
 
-    skipped："failing"＝上次整輪都失敗，還沒到再試的時間。
+    empty：回空清單的次數（問太快或真的沒班次，分不出來；舊線索留著）。
+    skipped："failing"＝上次整輪都沒問到，還沒到再試的時間。
     """
-    stats = {"requests": 0, "ok": 0, "trips": 0, "errors": 0, "skipped": ""}
+    stats = {"requests": 0, "ok": 0, "trips": 0, "empty": 0, "errors": 0, "skipped": ""}
     failing = store.exhaustion(NAME)
     if failing and now - datetime.fromisoformat(failing[1]) < timedelta(hours=RETRY_HOURS):
         stats["skipped"] = "failing"
@@ -143,6 +150,9 @@ def collect(store, now: datetime, routes, *, fetcher=None, pause=None) -> dict:
             log.warning("Kiwi %s→%s：%s", o, d, exc if isinstance(exc, KiwiError) else type(exc).__name__)
             continue
         in_a_row = 0
+        if not trips:
+            stats["empty"] += 1
+            continue
         stats["ok"] += 1
         stats["trips"] += len(trips)
         store.record_kiwi_fares(o, d, first.isoformat(), last.isoformat(), trips, stamp)
