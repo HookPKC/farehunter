@@ -92,7 +92,7 @@ class TravelpayoutsClient:
                 log.warning("Rate limited by Travelpayouts, sleeping %ss", wait)
                 time.sleep(wait)
                 continue
-            raise TravelpayoutsError(resp.status_code, resp.text)
+            raise TravelpayoutsError(resp.status_code, resp.text.replace(self.token, "***"))
         raise TravelpayoutsError(429, "Exceeded retry budget (rate limited)")
 
 

@@ -41,7 +41,8 @@ def search_flights(origin: str, destination: str, outbound: str, ret: str,
         raise RuntimeError("Missing SCRAPEDO_KEY environment variable.")
     s = session or requests
     # 連線層例外轉成 ScrapeDoError：verify_airlines 只接這個、跳過這一次，不讓整輪
-    # （連同已查到的結果與 commit）中止。訊息先遮掉金鑰再截斷。
+    # （連同已查到的結果與 commit）中止。金鑰在網址裡，訊息又會寫進公開的 docs/verify-report.json：連線例外
+    # 只留類型、不串原始例外，回應內容先遮掉金鑰再截斷。
     try:
         resp = s.get(BASE_URL, params={
             "token": key,
@@ -55,16 +56,15 @@ def search_flights(origin: str, destination: str, outbound: str, ret: str,
             "hl": "zh-TW",
         }, timeout=90)
     except requests.RequestException as exc:
-        raise ScrapeDoUnavailable(f"transport: {type(exc).__name__}: {exc}"
-                                  .replace(key, "***")[:300]) from exc
+        raise ScrapeDoUnavailable(f"transport: {type(exc).__name__}") from None
     failure = ScrapeDoUnavailable if resp.status_code >= 500 else ScrapeDoError
     try:
         payload = resp.json()
     except ValueError:
-        raise failure(f"HTTP {resp.status_code}: non-JSON {resp.text[:200]}")
+        raise failure(f"HTTP {resp.status_code}: non-JSON {resp.text.replace(key, '***')[:200]}")
     if resp.status_code != 200 or payload.get("error"):
-        raise failure(
-            f"HTTP {resp.status_code}: {payload.get('message') or payload.get('error') or resp.text[:200]}")
+        said = str(payload.get("message") or payload.get("error") or resp.text)
+        raise failure(f"HTTP {resp.status_code}: {said.replace(key, '***')[:200]}")
     return payload
 
 
