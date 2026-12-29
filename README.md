@@ -103,8 +103,11 @@ config.yaml ──> runner ──> Aviasales Data API ──> parse ──> SQLi
 
 ```bash
 pip install -r requirements.txt
+pip install -r requirements-test.txt    # 要跑測試才需要
 cp .env.example .env    # 填入金鑰後 export，或直接設定環境變數
 ```
+
+套件版本是鎖死的（附雜湊），要更新就跑 `python scripts/update_requirements.py`，見 RUNBOOK §3h。
 
 ### 1. 取得 Travelpayouts Token（免費）
 

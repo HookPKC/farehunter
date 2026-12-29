@@ -45,9 +45,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install -r requirements.txt -r requirements-fli.txt
+        # 分兩次裝：前兩個檔案有雜湊、fli 那個只鎖版本，放在同一行 pip 會拒裝。fli 的最後裝，版本以它為準。
+        run: |
+          pip install -r requirements.txt -r requirements-test.txt
+          pip install -r requirements-fli.txt
       - name: Run tests
-        run: pip install pytest && python -m pytest tests/ -q
+        run: python -m pytest tests/ -q
       - name: Observe fli calendar + shadow comparison
         id: fli
         # 全滅（exit 1）也要讓後面的步驟把這輪紀錄交給 commit job，所以這步不直接
