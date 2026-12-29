@@ -66,14 +66,14 @@ def search_google_flights(origin: str, destination: str,
             "api_key": key,
         }, timeout=90)
     except requests.RequestException as exc:
-        raise SerpApiError(f"transport: {type(exc).__name__}: {exc}"
-                           .replace(key, "***")[:300]) from exc
+        # 例外原文帶著完整網址（含金鑰）：只留類型，也不串原始例外（印完整追蹤時會一起印出來）
+        raise SerpApiError(f"transport: {type(exc).__name__}") from None
     if resp.status_code != 200:
         raise SerpApiError(f"HTTP {resp.status_code}: {resp.text.replace(key, '***')[:300]}")
     try:
         payload = resp.json()
     except ValueError as exc:
-        raise SerpApiError(f"HTTP 200 but non-JSON: {resp.text[:200]}") from exc
+        raise SerpApiError(f"HTTP 200 but non-JSON: {resp.text.replace(key, '***')[:200]}") from exc
     if payload.get("error"):
         raise SerpApiError(payload["error"])
     return payload

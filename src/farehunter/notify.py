@@ -184,7 +184,7 @@ def send_telegram(text: str, session: requests.Session | None = None, *,
         _log_transport_error("Telegram", exc, token)
         return False
     if resp.status_code != 200:
-        log.error("Telegram send failed %s: %s", resp.status_code, resp.text[:300])
+        log.error("Telegram send failed %s: %s", resp.status_code, resp.text.replace(token, "***")[:300])
         return False
     return True
 
@@ -356,7 +356,7 @@ def send_line(text: str, session: requests.Session | None = None, *,
         _log_transport_error("LINE", exc, token)
         return False
     if resp.status_code != 200:
-        log.error("LINE send failed %s: %s", resp.status_code, resp.text[:300])
+        log.error("LINE send failed %s: %s", resp.status_code, resp.text.replace(token, "***")[:300])
         return False
     if budget is not None:
         # 記下送出後大約還剩幾則，給看板的用量面板（廣播時 n 是讀到或預設的好友數）

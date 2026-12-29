@@ -131,9 +131,13 @@ def fetch_quota(api_key: str | None = None,
     if not key:
         raise RuntimeError("Missing SERPAPI_KEY environment variable.")
     s = session or requests
-    resp = s.get(ACCOUNT_URL, params={"api_key": key}, timeout=timeout)
+    try:
+        resp = s.get(ACCOUNT_URL, params={"api_key": key}, timeout=timeout)
+    except requests.RequestException as exc:
+        # 例外原文帶著完整網址（含金鑰），而失敗訊息會寫進公開的 docs/quota.json，那裡 GitHub 不會遮：只留類型
+        raise RuntimeError(f"transport: {type(exc).__name__}") from None
     if resp.status_code != 200:
-        raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:300]}")
+        raise RuntimeError(f"HTTP {resp.status_code}: {resp.text.replace(key, '***')[:300]}")
     return parse_account(resp.json())
 
 

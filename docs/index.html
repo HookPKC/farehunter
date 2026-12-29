@@ -1074,15 +1074,24 @@ function render(data){
     (data.env==="sample" ? " 目前顯示示範資料——監控首次執行後會自動換成真實價格。" : "");
 }
 
+// ==== CLEAN-JS BEGIN（tests/test_dashboard_safety.py 會單獨拿出來測）====
+// 畫面用 innerHTML 組，而 data.json／ranked.json 裡有外部來源給的文字（航空公司代碼之類）：會變成 HTML 的
+// 字元一律拿掉，來源被動了手腳，也不會在看的人的瀏覽器裡執行。正常資料沒有這些字元（2026-12-29 查過近 3 萬個）。
+const clean = x => typeof x === "string" ? x.replace(/[<>&"'`]/g, "")
+  : Array.isArray(x) ? x.map(clean)
+  : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [clean(k), clean(v)]))
+  : x;
+// ==== CLEAN-JS END ====
+
 flapTitle();
 // 最值得看資料來源 ranked.json（可選，缺檔不影響主畫面）
 fetch("ranked.json?t="+Date.now())
-  .then(r=>r.ok?r.json():null)
+  .then(r=>r.ok?r.json().then(clean):null)
   .then(d=>{ if(d&&d.routes) for(const rt of d.routes) FIE[rt.route]=rt; })
   .catch(()=>{})
   .finally(()=>{
     fetch("data.json?t="+Date.now())
-      .then(r=>{ if(!r.ok) throw 0; return r.json(); })
+      .then(r=>{ if(!r.ok) throw 0; return r.json().then(clean); })
       .then(render)
       .catch(()=>{
         if(EMBEDDED){ render(EMBEDDED); return; }
