@@ -384,6 +384,19 @@ Kiwi.com 開放的機票查詢服務，免費、不用金鑰。每輪 monitor �
   週六日照常放假。2026、2027 年沒有補班日。
 - 臨時加放的颱風假不算（那是各縣市當天決定的）。
 
+## 3h. 套件版本（2026-12-29 起鎖住）
+
+每小時的 monitor 都會重新安裝套件，又拿得到所有金鑰。以前沒鎖版本，永遠裝最新的，哪天某個套件被人動了手腳，一小時內就會在
+我們這裡執行。現在 `requirements.txt`、`requirements-test.txt` 鎖死每一個套件的版本，附上雜湊，內容對不上就不裝。
+
+- **要不要更新**：不用固定更新。GitHub 通知有漏洞、或過了半年左右，請 AI 跑 `python scripts/update_requirements.py`（只挑
+  發布滿 7 天、沒有已公布漏洞的版本），跑完整測試再合併。
+- **安裝那一步紅燈、寫 `DO NOT MATCH THE HASHES`**：下載到的檔案跟當初鎖的不一樣。**不要直接改雜湊**，請 AI 查清楚再說。
+- **漏洞通知要自己打開**（只有 repo 擁有者能開）：GitHub repo → Settings → Advanced Security → Dependabot alerts → Enable。
+  打開後套件有漏洞會寄信。
+- 新的 workflow 要裝套件，一律寫 `pip install -r requirements.txt`（跑測試再加 `-r requirements-test.txt`）；直接寫
+  `pip install 某套件` 的話測試會擋下來。
+
 ## 4. 設定卡：cron-job.org 外部排程（讓更新不再依賴 GitHub 排程器）
 
 > ✅ **狀態：已於 2026-07-07 完成上線**（每小時 `:17`，時區 Asia/Taipei，

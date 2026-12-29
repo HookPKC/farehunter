@@ -57,7 +57,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run tests
-        run: pip install pytest && python -m pytest tests/ -q
+        run: pip install -r requirements-test.txt && python -m pytest tests/ -q
 
       - name: Run monitor
         id: monitor
