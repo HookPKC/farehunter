@@ -1,8 +1,8 @@
 name: Verify Airlines
 
+# 2026-12 一個月查到 32 筆，沒有一筆換到通知，Scrape.do 又常整天回 502、寄失敗信；每小時巡檢和同期低價通知已經做到同樣的事。
+# 2027-01-01 起不再每天自動跑，要用就手動執行（RUNBOOK §3d-5）。
 on:
-  schedule:
-    - cron: "0 7 * * *"       # 每日 07:00 UTC（台灣 15:00）
   workflow_dispatch:
 
 permissions:

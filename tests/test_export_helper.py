@@ -158,7 +158,7 @@ def test_usage_block_reports_each_service_without_guessing(tmp_path):
     assert u["brightdata"] == {"used": 2, "ok": 1, "timeouts": 1, "limit": 5000, "target": 4750}
     assert u["line"] == {"broadcasts": 2, "owner_only": 1, "broadcasts_today": 1,
                          "quota_left": 114, "quota_left_at": "2026-11-15T02:00:00+00:00"}
-    assert u["scrapedo"]["credits_used"] == 0 and u["serpapi"] is None     # 沒有 quota.json
+    assert u["scrapedo"] is None and u["serpapi"] is None     # 本月沒用過；沒有 quota.json
     (tmp_path / "quota.json").write_text(json.dumps(
         {"total_searches_left": 205, "searches_per_month": 250, "next_reset_estimate": "2026-12-03"}))
     u = export(str(db), str(tmp_path / "data.json"), now=now)["usage"]

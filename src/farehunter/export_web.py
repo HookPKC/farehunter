@@ -360,7 +360,7 @@ def build_usage(conn, now: datetime, quota_path: Path) -> dict:
         n = conn.execute(
             "SELECT COUNT(*) FROM observations WHERE provider='scrapedo' AND observed_at >= ?",
             (month_utc,)).fetchone()[0]
-        return {"ok": n, "credits_used": n * 10, "credits_limit": 1000}
+        return {"ok": n, "credits_used": n * 10, "credits_limit": 1000} if n else None      # 2027-01-01 起只手動跑
 
     def _serpapi():
         if not quota_path.exists():
