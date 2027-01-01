@@ -141,6 +141,8 @@ def test_the_same_season_is_told_once_in_two_weeks(tmp_path, monkeypatch):
         _full(st, 7000.0, dep=80 + i, hours_ago=6 * (i + 1), fare_class="any", carriers="IT")
     _full(st, 8700.0, dep=85)
     assert _prices(_run(st, monkeypatch)) == [8700.0]
+    st.conn.execute("UPDATE alerts SET sent_at = datetime('now', '-13 days')")
+    assert _run(st, monkeypatch) == []                         # 傳統航空的價格穩定，隔兩週才再說（廉航是 7 天）
     st.conn.execute("UPDATE alerts SET sent_at = datetime('now', '-15 days')")
     assert _prices(_run(st, monkeypatch)) == [8300.0]          # 兩週後可以再說（8,170、8,600、8,700 那幾趟 30 天內不重發）
 

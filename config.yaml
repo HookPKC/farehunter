@@ -26,13 +26,13 @@ defaults:
   # 每天早上發到 Telegram 的行情摘要（daily_digest.py）。2026-12-28 使用者很少看，關掉；想打開就改成 true。
   daily_digest: false
   pause_seconds: 0.6
-  # 同期低價（seasonal.py，2026-12-23，ADR 0006）：固定門檻照某一段時間的價格定，換季就過期。這裡拿
-  # 「出發日前後 window_days 天、近 lookback_days 天查到的 Google 直飛實價」當行情，三個條件都成立就
-  # 發（只看 Google 實價，所以都是已驗證）：在最便宜的 quantile 以內、不超過中位數 × below_median、
-  # 不超過固定門檻 × max_ratio。同期不到 min_samples 趟就不判斷；每條線每天最多 per_route_daily 則。
+  # 同期低價（seasonal.py，2026-12-23，ADR 0006）：固定門檻照某一段時間的價格定，換季就過期。這裡跟「出發日前後
+  # window_days 天」的平常價比，被判斷的都是 Google 直飛實價，所以都是已驗證。平常價看兩邊，低於一邊的標準就發：
+  # Google（近 lookback_days 天查到的，至少 min_samples 趟）：最便宜的 quantile 以內、不超過中位數 × below_median；
+  # 官網（虎航、捷星每天的票價）標準更嚴：最便宜 5% 以內、不超過中位數 × 0.75，而且在 Google 查過的同期票裡也排在最便宜的
+  # 四分之一（seasonal.Rule 的 official_*，可以寫在這裡蓋掉）。兩邊都不超過固定門檻 × max_ratio。
   # 固定門檻以下的照舊通知，不受這裡影響。要關掉寫 seasonal: false。
-  # 同期不到 min_samples 趟的日子（約四分之一）改拿官網（虎航、捷星）每天的票價當行情，標準更嚴：最便宜 5% 以內、
-  # 不超過中位數 × 0.75（seasonal.Rule 的 official_quantile／official_below_median／official_min，可以寫在這裡蓋掉）。
+  # 兩種通知都是同一波便宜（同一條線、出發日差 14 天以內）7 天只說一次，除非再便宜 5%（storage.wave_told，2027-01-01）。
   seasonal:
     quantile: 0.10
     below_median: 0.88
@@ -40,7 +40,6 @@ defaults:
     window_days: 14
     lookback_days: 14
     min_samples: 10
-    per_route_daily: 1
   # market: 不要設——2026-10 實測 12 個市場結果完全相同、對冷門線沒有幫助（ADR 0003）
 
 routes:

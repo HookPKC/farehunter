@@ -455,6 +455,16 @@ class Store:
     DEPARTURE_SUPPRESS_DAYS = 7
     #: 各自一桶、不跟其他理由互相擋的警報理由（史上最低；傳統航空特價跟廉航低價是兩回事）
     OWN_BUCKET_REASONS = ("new_low", "full_drop")
+    #: 同一波便宜：同一條線、出發日前後 WAVE_AROUND_DAYS 天的，WAVE_SUPPRESS_DAYS 天內只說一次，除非再便宜 WAVE_PCT%
+    WAVE_AROUND_DAYS, WAVE_SUPPRESS_DAYS, WAVE_PCT = 14, 7, 5.0
+
+    @classmethod
+    def _shared_bucket(cls, reason: str | None) -> tuple[str, tuple]:
+        """會互相擋的警報理由（SQL 條件, 參數）：OWN_BUCKET_REASONS 各算各的，其他理由共用一桶。"""
+        own = cls.OWN_BUCKET_REASONS
+        if reason in own:
+            return "reason=?", (reason,)
+        return f"(reason IS NULL OR reason NOT IN ({','.join('?' * len(own))}))", own
 
     def departure_alert_floor(self, origin: str, destination: str, depart_date: str, *,
                               reason: str | None = None,
@@ -465,12 +475,7 @@ class Store:
         7,210、KHH-FUK 11/25 出發 6,781 兩次），對收的人是同一個消息。runner 用這個再擋一層。
         """
         days = self.DEPARTURE_SUPPRESS_DAYS if within_days is None else within_days
-        own = self.OWN_BUCKET_REASONS
-        if reason in own:
-            bucket, params = "reason=?", (reason,)
-        else:
-            bucket = f"(reason IS NULL OR reason NOT IN ({','.join('?' * len(own))}))"
-            params = own
+        bucket, params = self._shared_bucket(reason)
         row = self.conn.execute(
             f"""SELECT MIN(price) FROM alerts
                 WHERE origin=? AND destination=? AND depart_date=? AND {bucket}
@@ -478,16 +483,30 @@ class Store:
             (origin, destination, depart_date, *params, f"-{days} days")).fetchone()
         return row[0]
 
+    def wave_told(self, origin: str, destination: str, depart_date: str, price: float, *,
+                  reason: str | None = None, within_days: int = WAVE_SUPPRESS_DAYS) -> bool:
+        """同一波便宜說過了：差不多時間出發的近 within_days 天通知過，這次沒有再便宜 WAVE_PCT%。理由分桶同上。
+
+        2026-12-30 桃園飛東京降價，一天發了 13 則，每個出發日一則，其實是同一個消息；通知本來就會列同價位的其他日期。
+        只看「已驗證」的：快取價可能是假的，不能拿來讓真的便宜票安靜一週。"""
+        bucket, params = self._shared_bucket(reason)
+        floor = self.conn.execute(
+            f"""SELECT MIN(price) FROM alerts
+                WHERE origin=? AND destination=? AND {bucket} AND price_status='verified'
+                  AND depart_date BETWEEN date(?, ?) AND date(?, ?) AND sent_at >= datetime('now', ?)""",
+            (origin, destination, *params, depart_date, f"-{self.WAVE_AROUND_DAYS} days",
+             depart_date, f"+{self.WAVE_AROUND_DAYS} days", f"-{within_days} days")).fetchone()[0]
+        return floor is not None and not meaningfully_cheaper(price, floor, self.WAVE_PCT)
+
     def told_floor(self, origin: str, destination: str, depart_date: str, return_date: str) -> float | None:
         """同一天出發近 DEPARTURE_SUPPRESS_DAYS 天、或同一趟近 SUPPRESS_DAYS 天通知過的最低價，不分航空公司；
         沒通知過就 None。給巡檢排順序用：沒有比它再便宜一截的，查到了也不會再發。"""
-        own = self.OWN_BUCKET_REASONS
+        bucket, params = self._shared_bucket(None)
         row = self.conn.execute(
             f"""SELECT MIN(price) FROM alerts
-                WHERE origin=? AND destination=? AND depart_date=?
-                  AND (reason IS NULL OR reason NOT IN ({','.join('?' * len(own))}))
+                WHERE origin=? AND destination=? AND depart_date=? AND {bucket}
                   AND (sent_at >= datetime('now', ?) OR (return_date=? AND sent_at >= datetime('now', ?)))""",
-            (origin, destination, depart_date, *own, f"-{self.DEPARTURE_SUPPRESS_DAYS} days",
+            (origin, destination, depart_date, *params, f"-{self.DEPARTURE_SUPPRESS_DAYS} days",
              return_date, f"-{self.SUPPRESS_DAYS} days")).fetchone()
         return row[0]
 
@@ -682,23 +701,6 @@ class Store:
             (origin, destination, fare_class, depart_from, depart_to, min_nights, max_nights, since, before,
              *skip)).fetchall()
         return [tuple(r) for r in rows]
-
-    def alerts_by_reason_since(self, origin: str, destination: str, reason: str, since: str) -> int:
-        """這條線 since（含）之後以某個理由通知過幾則。"""
-        row = self.conn.execute(
-            """SELECT COUNT(*) FROM alerts WHERE origin=? AND destination=? AND reason=?
-               AND julianday(sent_at) >= julianday(?)""",
-            (origin, destination, reason, since)).fetchone()
-        return int(row[0])
-
-    def season_alert_floor(self, origin: str, destination: str, reason: str, first: str, last: str,
-                           within_days: int) -> float | None:
-        """這條線出發日在 [first, last]、近 within_days 天以某個理由通知過的最低價；沒有就 None。"""
-        row = self.conn.execute(
-            """SELECT MIN(price) FROM alerts WHERE origin=? AND destination=? AND reason=?
-               AND depart_date BETWEEN ? AND ? AND sent_at >= datetime('now', ?)""",
-            (origin, destination, reason, first, last, f"-{within_days} days")).fetchone()
-        return row[0]
 
     def google_rows_since(self, origin: str, destination: str, depart_date: str,
                           return_date: str, since: str, *, provider: str) -> list:
