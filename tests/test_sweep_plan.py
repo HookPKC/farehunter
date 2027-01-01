@@ -200,8 +200,7 @@ def test_limits_agree_with_the_rule_that_sends_alerts(st):
         _saw(st, dep, dep + rnd.randint(2, 10), rnd.randint(4800, 9000), days=rnd.uniform(0.1, 16))
     limits, rule, varied = sp.Limits(st, NOW, [ROUTE]), seasonal.rule_from(ROUTE), set()
     for n in range(5, 91):
-        level = seasonal.level(st, ROUTE, _d(n), NOW, rule)
-        want = max(5000, level.limit if level else 0)
+        want = max([5000] + [t.limit for t in seasonal.levels(st, ROUTE, _d(n), NOW, rule)])
         varied.add(want)
         assert limits.ratio(*OKA, _d(n), 7000) == pytest.approx(7000 / want), n
     assert len(varied) > 5                                 # 真的有跟著季節變，不是都用固定門檻
@@ -209,18 +208,19 @@ def test_limits_agree_with_the_rule_that_sends_alerts(st):
     assert limits.ratio("KHH", "NGO", _d(20), 5400) is None
 
 
-def test_limits_agree_with_the_alerts_where_official_fares_fill_in(st):
-    """樣本不足、改用官網判斷的日子，「接近門檻」也要照同一條線算，才會常查那幾趟。"""
+def test_limits_agree_with_the_alerts_where_official_fares_count(st):
+    """Google 和官網兩邊都看，「接近門檻」也要照兩邊比較高的那條線算，才會常查那幾趟。"""
     for n in range(5, 16):
         _saw(st, n, n + 5, 5600 + 40 * n, days=2)              # 前段 Google 查過 11 趟，後段沒有
     legs = {(*OKA, _d(n)): 3500.0 + 20 * n for n in range(3, 90)}
     legs.update({("OKA", "KHH", _d(n)): 4000.0 for n in range(3, 100)})
-    limits, rule, filled = sp.Limits(st, NOW, [ROUTE], legs), seasonal.rule_from(ROUTE), 0
+    limits, rule, seen = sp.Limits(st, NOW, [ROUTE], legs), seasonal.rule_from(ROUTE), set()
     for n in range(5, 80):
-        level = seasonal.level(st, ROUTE, _d(n), NOW, rule, legs)
-        filled += bool(level and level.official)
-        assert limits.ratio(*OKA, _d(n), 7000) == pytest.approx(7000 / max(5000, level.limit if level else 0)), n
-    assert 40 < filled < 75
+        found = seasonal.levels(st, ROUTE, _d(n), NOW, rule, legs)
+        best = max(found, key=lambda t: t.limit, default=None)
+        seen.add((len(found), best and best.official))
+        assert limits.ratio(*OKA, _d(n), 7000) == pytest.approx(7000 / max([5000] + [t.limit for t in found])), n
+    assert {(2, True), (1, True)} <= seen                  # 兩邊都有時官網比較高的、只有官網的，都測到了
 
 
 # ---- 先查哪些 ----------------------------------------------------------------------
@@ -268,38 +268,43 @@ TW = timezone(timedelta(hours=8))
 SEASON = (_d(30), _d(35))                                  # 官網估 5,800：高於固定門檻 5,000，但比同期便宜三成
 
 
-def _season(st, now, *, hint=5800, sent_at=None, reason="seasonal"):
-    """同期 12 趟 8,000（半天前查的）、官網一趟 hint；sent_at：那時發過一則 reason 的通知。回傳 (plan, 排隊的行程)。"""
+def _season(st, now, *, hint=5800, told=None, reason="seasonal"):
+    """同期 12 趟 8,000（半天前查的）、官網一趟 hint；told：兩小時前通知過的 (第幾天出發, 價格)。回傳 (plan, 排隊的行程)。"""
     for i in range(12):
         at = (now - timedelta(hours=12)).isoformat(timespec="seconds")
         st.record_api_check("brightdata", *OKA, _d(22 + i), _d(28 + i), at)
         st.record(Offer(*OKA, _d(22 + i), _d(28 + i), 8000.0, "TWD", "IT", 0, "", source="google", provider="brightdata"),
                   observed_at=at)
-    if sent_at:
-        _told(st, 90, 95, 6100, reason=reason, at=sent_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
+    if told:
+        _told(st, told[0], told[0] + 5, told[1], reason=reason)
     plan = sp.SweepPlan(st, now, legs=_legs((30, 35, hint)), limits=sp.Limits(st, now, [ROUTE]))
     return plan, [t[:2] for t in plan.queue(*OKA, [], official=[SEASON])]
 
 
-def _told(st, dep, ret, price, *, reason="absolute", at=None, days=0):
-    """發過一則通知；at：UTC 時間字串，或用 days 說是幾天前。"""
+def _told(st, dep, ret, price, *, reason="absolute", days=0):
+    """days 天前發過一則通知。"""
     st.record_alert(*OKA, _d(dep), price, reason, return_date=_d(ret), carrier_signature="IT", price_status="verified")
-    st.conn.execute("UPDATE alerts SET sent_at = COALESCE(?, datetime('now', ?)) WHERE rowid = last_insert_rowid()",
-                    (at, f"-{days} days"))
+    st.conn.execute("UPDATE alerts SET sent_at = datetime('now', ?) WHERE rowid = last_insert_rowid()", (f"-{days} days",))
 
 
 @pytest.mark.parametrize("hour, ok", [(7, True), (14, True), (22, True), (23, False), (0, False), (6, False)])
 def test_seasonal_deals_are_not_chased_at_night(st, hour, ok):
-    """同期低價每條線每天一則，台灣半夜 12 點重新算：半夜就用掉的話，早上看到時票多半變了。7 點後才查。"""
+    """半夜發的早上才看到，票有兩成已經沒了，那一波卻一週內不會再說：7 點後才查。"""
     plan, q = _season(st, datetime(2026, 12, 25, hour, 17, tzinfo=TW))
     assert (SEASON in q, (*OKA, *SEASON) in plan.first) == (ok, ok)
 
 
-@pytest.mark.parametrize("sent, ok", [((2026, 12, 25, 8), False), ((2026, 12, 25, 0), False), ((2026, 12, 24, 23), True)])
-def test_seasonal_deals_wait_for_tomorrow_once_todays_alert_is_out(st, sent, ok):
-    """今天（台灣日期）發過了，現在查到也發不出來，還會讓它隔好幾天才再查。昨天發的不算。"""
-    now = datetime(2026, 12, 25, 14, 17, tzinfo=TW)
-    assert (SEASON in _season(st, now, sent_at=datetime(*sent, 30, tzinfo=TW))[1]) is ok
+@pytest.mark.parametrize("told, reason, first", [
+    (None, None, True),
+    ((44, 5800), "absolute", False), ((44, 5800), "seasonal", False),      # 出發日差 14 天：同一波，說過了
+    ((16, 5814), "seasonal", False), ((16, 5815), "seasonal", True),       # 預估比說過的低一點就值得查（估價有誤差）
+    ((45, 5800), "seasonal", True), ((15, 5800), "seasonal", True),        # 差 15 天：另一波，今天才發過也照查
+    ((44, 5800), "full_drop", True),                                        # 傳統航空特價各算各的
+])
+def test_a_wave_we_already_told_does_not_jump_the_queue(st, told, reason, first):
+    """同一波便宜一週內只說一次，查到了也發不出來：不插隊，但還是照一般順序查。"""
+    plan, q = _season(st, datetime(2026, 12, 25, 14, 17, tzinfo=TW), told=told, reason=reason)
+    assert SEASON in q and ((*OKA, *SEASON) in plan.first) is first
 
 
 @pytest.mark.parametrize("hour, want", [(14, ["接近門檻"]), (2, [])])
@@ -322,15 +327,9 @@ def test_a_cheaper_hint_beats_an_old_price_that_would_have_to_wait(st):
     assert plan.queue(*OKA, [], official=[SEASON])[0][:2] == SEASON and (*OKA, *SEASON) in plan.first
 
 
-def test_other_kinds_of_alerts_do_not_use_up_the_seasonal_one(st):
-    now = datetime(2026, 12, 25, 14, 17, tzinfo=TW)
-    assert SEASON in _season(st, now, sent_at=now - timedelta(hours=2), reason="absolute")[1]
-
-
 def test_deals_near_the_fixed_threshold_are_checked_any_time(st):
-    """固定門檻沒有每日上限，半夜也照查。"""
-    now = datetime(2026, 12, 25, 2, 17, tzinfo=TW)
-    plan, q = _season(st, now, hint=5200, sent_at=now - timedelta(hours=1))
+    """固定門檻附近的，半夜也照查。"""
+    plan, q = _season(st, datetime(2026, 12, 25, 2, 17, tzinfo=TW), hint=5200)
     assert q[0] == SEASON and (*OKA, *SEASON) in plan.first
 
 

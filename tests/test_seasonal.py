@@ -6,6 +6,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import farehunter.runner as runner_mod                              # noqa: E402
@@ -16,12 +18,11 @@ from farehunter.notify import format_alert                          # noqa: E402
 from farehunter.other_dates import OtherDate                        # noqa: E402
 from farehunter.storage import Store                                # noqa: E402
 
-# 台灣中午：前後一小時都在同一個台灣日期，「每天幾則」的測試才不會隨執行時間變
 _TODAY = datetime.now(timezone.utc).date()
 NOW = datetime(_TODAY.year, _TODAY.month, _TODAY.day, 4, 17, tzinfo=timezone.utc)
 STAMP = NOW.isoformat(timespec="seconds")
 RULE = {"quantile": 0.10, "below_median": 0.88, "max_ratio": 1.25, "window_days": 14,
-        "lookback_days": 14, "min_samples": 10, "per_route_daily": 1}
+        "lookback_days": 14, "min_samples": 10}
 CFG = {"defaults": {"currency": "twd", "seasonal": RULE},
        "routes": [{"origin": "KHH", "destination": "KIX", "absolute_threshold": 8000,
                    "sweep_alerts": True},
@@ -66,25 +67,28 @@ def _what(sent):
 
 # ---- 門檻計算 ------------------------------------------------------------------
 
+def _limits(prices, base=8000, guess=(), **rule):
+    """同期低價的標準 [(門檻, 平常價, 幾趟, 是不是官網)]。"""
+    return [(t.limit, t.median, t.samples, t.official)
+            for t in seasonal.thresholds(prices, base, seasonal.Rule(**rule), guess)]
+
+
 def test_the_limit_is_the_strictest_of_the_three_conditions():
-    rule = seasonal.Rule()
-    assert seasonal.threshold(SEASON, 8000, rule).limit == 9100           # 最便宜一成
-    assert seasonal.threshold(SEASON, 7000, rule).limit == 8750           # 固定門檻 × 1.25
-    assert seasonal.threshold([9900.0] + [11000.0] * 11, 8000, rule).limit == 9680   # 中位數 × 0.88
-    level = seasonal.threshold(SEASON, 8000, rule)
-    assert (level.median, level.samples) == (11000.0, 12)
+    assert _limits(SEASON) == [(9100, 11000, 12, False)]                              # 最便宜一成
+    assert _limits(SEASON, 7000) == [(8750, 11000, 12, False)]                        # 固定門檻 × 1.25
+    assert _limits([9900.0] + [11000.0] * 11) == [(9680, 11000, 12, False)]           # 中位數 × 0.88
 
 
 def test_the_cheapest_tenth_of_a_bigger_season_is_not_just_the_minimum():
     prices = [8100.0, 8300.0, 8400.0] + [12000.0] * 27            # 30 趟：最便宜 3 趟
-    assert seasonal.threshold(prices, 7700, seasonal.Rule()).limit == 8400
+    assert _limits(prices, 7700) == [(8400, 12000, 30, False)]
 
 
 def test_nothing_to_add_when_too_few_trips_or_the_fixed_threshold_already_covers_it():
-    assert seasonal.threshold(SEASON[:9], 8000, seasonal.Rule()) is None
-    assert seasonal.threshold(SEASON, 9100, seasonal.Rule()) is None
+    assert _limits(SEASON[:9]) == [] and _limits([]) == [] and len(_limits(SEASON[:10])) == 1
+    assert _limits(SEASON, 9100) == []
     # 整段日期同一個價（TPE-NRT 8 月底整段 7,909）：最便宜一成就是平常價，不算好價
-    assert seasonal.threshold([7909.0] * 20, 7800, seasonal.Rule()) is None
+    assert _limits([7909.0] * 20, 7800) == []
 
 
 def test_the_rule_is_off_without_config_and_ignores_unknown_keys(caplog):
@@ -180,33 +184,30 @@ def test_off_unless_configured(tmp_path, monkeypatch):
     assert _run(st, monkeypatch, cfg=cfg) == []
 
 
-def test_one_per_route_per_day_starting_with_the_best(tmp_path, monkeypatch):
+def test_the_same_wave_is_told_once_starting_with_the_cheapest(tmp_path, monkeypatch):
+    """出發日差 14 天以內＝同一波：同一輪先說最便宜的，其他的不說；之後再便宜 5% 才再說。沒有「每天幾則」的限制。"""
     st = Store(str(tmp_path / "p.db"))
     _season(st, SEASON)
     _season(st, SEASON, dest="NGO")
     _google(st, "KIX", _d(38), _d(43), 9000.0)                               # 日期在前、但沒那麼便宜
     _google(st, "KIX", _d(40), _d(47), 8700.0)
     _google(st, "NGO", _d(40), _d(47), 9000.0)                               # 別條線各算各的
-    # 先發便宜比例最大的：8,700／11,000 比 9,000／11,000 低，所以大阪排前面，9,000 那趟今天不發
     assert _what(_run(st, monkeypatch)) == [
         ("KIX", _d(40), 8700.0, "seasonal"), ("NGO", _d(40), 9000.0, "seasonal")]
-    later = NOW + timedelta(hours=1)
-    _google(st, "KIX", _d(36), _d(41), 8100.0, at=later.isoformat(timespec="seconds"))
-    assert _run(st, monkeypatch, now=later) == []                            # 今天已經發過一則
-    midnight_tw = NOW.astimezone(timezone(timedelta(hours=8))).replace(hour=0, minute=0, second=0)
-    st.conn.execute("UPDATE alerts SET sent_at=?",
-                    ((midnight_tw - timedelta(minutes=1)).astimezone(timezone.utc)
-                     .strftime("%Y-%m-%d %H:%M:%S"),))
-    assert _what(_run(st, monkeypatch, now=later)) == [("KIX", _d(36), 8100.0, "seasonal")]
+    for hours, price, sent in ((1, 8270.0, False), (2, 8260.0, True)):       # 8,700 × 0.95 ＝ 8,265
+        later = NOW + timedelta(hours=hours)
+        _google(st, "KIX", _d(36), _d(41), price, at=later.isoformat(timespec="seconds"))
+        assert _what(_run(st, monkeypatch, now=later)) == ([("KIX", _d(36), price, "seasonal")] if sent else [])
 
 
-def test_fixed_threshold_alerts_are_not_limited(tmp_path, monkeypatch):
+def test_fixed_threshold_alerts_are_part_of_the_wave_too(tmp_path, monkeypatch):
+    """2026-12-30 桃園飛東京一天 13 則，都低於固定門檻、每個出發日一則。"""
     st = Store(str(tmp_path / "p.db"))
     _season(st, SEASON)
     for i, price in enumerate((7900.0, 7800.0, 7700.0)):
         _google(st, "KIX", _d(38 + i), _d(43 + i), price)
     _google(st, "KIX", _d(42), _d(48), 9000.0)
-    assert [w[3] for w in _what(_run(st, monkeypatch))] == ["absolute"] * 3 + ["seasonal"]
+    assert _what(_run(st, monkeypatch)) == [("KIX", _d(40), 7700.0, "absolute")]
 
 
 def test_dedupe_is_shared_with_the_other_reasons(tmp_path, monkeypatch):
@@ -256,8 +257,9 @@ def test_the_ceiling_comes_from_the_route_threshold():
     assert runner_mod._drop_ceiling({"drop_max_ratio": 1.25}) is None
 
 
-def _run_cache(tmp_path, monkeypatch, price, extra=""):
-    """整條主流程：快取裡 _d(40) 出發平常 20,000（該日 25 筆），這輪看到 price。沒有 Google 金鑰。"""
+def _run_cache(tmp_path, monkeypatch, price, extra="", told=()):
+    """整條主流程：快取裡 _d(40) 出發平常 20,000（該日 25 筆），這輪看到 price。沒有 Google 金鑰。
+    told：剛剛用「已驗證」通知過的 (第幾天出發, 價格)。"""
     cfg = tmp_path / "config.yaml"
     cfg.write_text("defaults:\n  currency: twd\n  months_ahead: 1\n  pause_seconds: 0\n"
                    f"  drop_pct: 35\n  min_history: 20\n{extra}"
@@ -268,6 +270,9 @@ def _run_cache(tmp_path, monkeypatch, price, extra=""):
     for i in range(25):
         st.record(_offer(20000.0), observed_at=_at(days=1, hours=i))
     st.record(Offer("KHH", "NRT", _d(60), _d(65), 5000.0, "TWD", "IT", 0, ""), observed_at=_at(days=1))
+    for dep, was in told:
+        st.record_alert("KHH", "NRT", _d(dep), was, "seasonal", return_date=_d(dep + 5), carrier_signature="IT",
+                        price_source="google", price_status="verified")
     st.close()                                                               # 別的日子有更低價 → 不是史上最低
     monkeypatch.setattr(runner_mod, "TravelpayoutsClient",
                         type("C", (), {"__init__": lambda s, *a, **k: None,
@@ -279,7 +284,7 @@ def _run_cache(tmp_path, monkeypatch, price, extra=""):
     monkeypatch.setenv("FAREHUNTER_FORCE", "1")
     runner_mod.run(str(cfg), str(db), now=NOW)
     con = sqlite3.connect(db)
-    got = [r[0] for r in con.execute("SELECT reason FROM alerts")]
+    got = [r[0] for r in con.execute("SELECT reason FROM alerts")][len(told):]
     con.close()
     assert got == sent
     return sent
@@ -295,7 +300,14 @@ def test_the_runner_applies_the_ceiling_to_cache_prices(tmp_path, monkeypatch):
         assert _run_cache(tmp_path / name, monkeypatch, price, extra) == want, name
 
 
-# ---- Google 查過的不夠時，用官網每天的票價當同期行情（2026-12-27） ----------------------------
+def test_cache_prices_do_not_repeat_a_wave_already_told(tmp_path, monkeypatch):
+    for name, told, want in (("same", (30, 9000.0), []), ("cheaper", (30, 9500.0), ["big_drop"]),
+                             ("far", (55, 9000.0), ["big_drop"])):
+        (tmp_path / name).mkdir()
+        assert _run_cache(tmp_path / name, monkeypatch, 9000.0, told=[told]) == want, name
+
+
+# ---- 官網每天的票價當平常價：2026-12-27 樣本不足時用，2027-01-01 起兩邊都看 -------------------------
 
 def _legs(cheap=None, *, dest="KIX", days=range(15, 56), one_way=6000.0):
     """官網估價：days 每天都有票，去回各 one_way（來回 12,000）；cheap＝{第幾天: 去程價}。"""
@@ -321,34 +333,38 @@ def test_official_fares_fill_in_when_google_checked_too_few_trips(tmp_path, monk
                               "（比過 145 組不同日期的官網估價）")
 
 
-def test_google_prices_win_whenever_there_are_enough_of_them(tmp_path, monkeypatch):
-    """夠 10 趟就只看 Google 查過的：不管官網看起來多便宜或多貴，結果都跟以前一樣。"""
-    def never():
-        raise AssertionError("樣本夠了，不該去算官網")
-
-    rule = seasonal.Rule(**RULE)
-    assert seasonal.threshold(SEASON, 8000, rule, never) == seasonal.threshold(SEASON, 8000, rule)
-    assert seasonal.threshold([7000.0] * 10, 8000, rule, never) is None       # 固定門檻已經會通知，也不用官網
-    st = Store(str(tmp_path / "t.db"))
+@pytest.mark.parametrize("price, usual", [
+    (9100, "平常價 11,000 便宜 17%（比過 12 組不同日期的 Google 實價）"),       # 兩邊都便宜：寫 Google 的，比較準
+    (9101, "平常價約 13,000 便宜 30%（比過 145 組不同日期的官網估價）"),        # 只有官網看得出便宜
+    (9750, "平常價約 13,000 便宜 25%（比過 145 組不同日期的官網估價）"),
+    (9751, None),
+])
+def test_cheap_by_either_yardstick_is_enough(tmp_path, monkeypatch, price, usual):
+    """巡檢專挑便宜的日子查，Google 的「平常價」會越來越低；官網每天都有票價，不受影響。低於其中一邊的標準就通知。"""
+    st = Store(str(tmp_path / "p.db"))
     _season(st, SEASON)
-    _google(st, "KIX", _d(36), _d(41), 9500)                                   # 同期最便宜一成是 9,100
-    assert _run(st, monkeypatch, legs=_legs(one_way=9000.0)) == []
+    _google(st, "KIX", _d(36), _d(41), float(price))
+    sent = _run(st, monkeypatch, legs=_legs(one_way=6500.0))
+    assert [v.detail.split("出發的")[1] for _, v, _ in sent] == ([usual] if usual else [])
 
 
-def test_the_official_yardstick_is_stricter_in_all_three_ways():
-    rule = seasonal.Rule(**RULE)
-
-    def limit(prices, base=8000):
-        got = seasonal.threshold([], base, rule, lambda: prices)
-        assert got is None or (got.official and got.samples == len(prices))
-        return got and got.limit
+def test_the_official_yardstick_is_stricter_in_all_four_ways():
+    def limit(guess, base=8000, prices=()):
+        got = [x for x in _limits(list(prices), base, guess) if x[3]]
+        assert all(x[2] == len(guess) for x in got)
+        return got[0][0] if got else None
 
     usual = [12000.0] * 200
-    assert limit(usual) == 9000                                 # 低 25% 才算（Google 樣本夠時是 12%）
+    assert limit(usual) == 9000                                 # 低 25% 才算（Google 那邊是 12%）
     assert limit([8200.0] * 5 + [8600.0] * 10 + usual) == 8600  # 還要在最便宜的 5% 以內（215 種裡的第 10 名）
-    assert limit([20000.0] * 200) == 10000                      # 也不超過固定門檻的 1.25 倍
+    assert limit([20000.0] * 200) == limit([20000.0] * 200, prices=[15000.0] * 3) == 10000     # 也不超過固定門檻的 1.25 倍
     assert limit(usual, base=9500) is None                      # 不比固定門檻高就不用
     assert limit([12000.0] * 14) is None and limit([12000.0] * 15) == 9000    # 至少 15 種組合
+    # Google 查過的同期票裡也要排在最便宜的四分之一：官網看起來便宜，但好幾趟都更便宜的不算（2026-12-28 高雄飛大阪
+    # 8,906，同期查過的 5 趟有 3 趟更便宜）
+    assert limit(usual, prices=[8100.0, 8200.0, 8300.0] + [9500.0] * 9) == 8300                # 12 趟裡的第 3 便宜
+    assert limit(usual, prices=[8100.0, 9500.0, 9500.0]) == 8100                                # 查過的很少：不能比它們貴
+    assert limit(usual, prices=[7900.0, 9500.0]) is None                                        # 固定門檻以下的已經另外通知
 
 
 def test_the_official_season_covers_the_same_trips_as_the_google_one():

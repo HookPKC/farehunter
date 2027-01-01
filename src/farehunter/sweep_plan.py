@@ -9,7 +9,7 @@
 - 離通知門檻 NEAR 以內 → WAIT_NEAR 天；官網看得到這趟（官網估價跟查到的差不多）、而且沒降價的，等 WAIT 天就好；
 - 貴 10–25% → WAIT 天；貴 25% 以上、或沒有去回都直飛 → WAIT_FAR 天；
 - 看板上每月最低的那一趟，最多隔 WAIT 天。
-通知門檻＝固定門檻和同期低價（seasonal）取高的那個。
+通知門檻＝固定門檻和同期低價（seasonal，Google 和官網兩邊）取最高的那個。
 
 **抓到失敗的頁面**（resting）：驗證頁多半是隨機的，跟查哪一趟無關，所以很快再試；同一家連續失敗越多次隔越久
 （每次乘 RETRY_STEP，最多 WAIT_FAR 天）。只看自己這一家：原本「兩家都解析不到就 7 天都不查」，但 ScrapingAnt
@@ -22,9 +22,9 @@ gap_fill 去補同期資料最少的日子。
 
 **預估會通知的，八條線一起先輪完**（first）：每小時只查得了約 6 次，混在一起輪的話，線索多的線排很久，線索少的
 線卻在查不會通知的日子。但查到也發不出來的不算（2026-12-28 模擬：不跳過的話，優先查幾乎沒有好處）：
-- 近期通知過、又沒有再便宜一截的（storage.told_floor）→ 照一般順序重查就好；
-- 同期低價當天的名額用完了、或台灣半夜 → 先不查，早上 7 點後再查（Limits.open_now）。現在查到只會白白等到
-  下次重查；半夜發的你早上才看到，票有兩成已經不見了，還用掉那條線一整天的名額。
+- 近期通知過（同一趟、同一天出發、或同一波便宜）、又沒有再便宜一截的 → 照一般順序重查就好；
+- 台灣半夜的同期低價 → 先不查，早上 7 點後再查（Limits.open_now）。半夜發的你早上才看到，票有兩成已經不見了，
+  那一波卻已經算說過，一週內不會再說。
 太久沒查到東西的線（QUIET_DAYS），它的第一趟也一起先查。
 """
 from __future__ import annotations
@@ -68,27 +68,22 @@ class Limits:
         return price / max(route["absolute_threshold"], self._seasonal(o, d, dep, route) or 0)
 
     def open_now(self, o: str, d: str, price: float) -> bool:
-        """以這個價格，現在查到的話通知發不發得出去：固定門檻附近的隨時都發；同期低價要當天的名額還在、而且不是半夜。"""
-        route = self.routes[(o, d)]
-        if price <= route["absolute_threshold"] * LIKELY:
-            return True
-        rule = seasonal.rule_from(route)
-        return (rule is not None and not quiet_hours(self.now)
-                and seasonal.sent_today(self.store, o, d, self.now) < rule.per_route_daily)
+        """以這個價格，現在適不適合查：固定門檻附近的隨時都查；同期低價等台灣天亮再查。"""
+        return price <= self.routes[(o, d)]["absolute_threshold"] * LIKELY or not quiet_hours(self.now)
 
     def _seasonal(self, o: str, d: str, dep: str, route: dict) -> float | None:
-        """跟 seasonal.level 算的一樣；一輪要算幾百個出發日，所以每條線的行情只讀一次。"""
+        """跟 seasonal.levels 算的一樣，取最高的；一輪要算幾百個出發日，所以每條線的行情只讀一次。"""
         key = (o, d, dep)
         if key not in self._memo:
-            level, rule = None, seasonal.rule_from(route)
+            found, rule = [], seasonal.rule_from(route)
             if rule:
                 if (o, d) not in self._trips:
                     self._trips[(o, d)] = seasonal.recent(self.store, route, self.now, rule, "0000", "9999")
                 first, last = seasonal.season(dep, rule)
-                level = seasonal.threshold(
+                found = seasonal.thresholds(
                     [p for day, p in self._trips[(o, d)] if first <= day <= last], route["absolute_threshold"], rule,
-                    lambda: seasonal.official_season(self.legs, route, dep, self.now, rule))
-            self._memo[key] = level.limit if level else None
+                    seasonal.official_season(self.legs, route, dep, self.now, rule))
+            self._memo[key] = max((t.limit for t in found), default=None)
         return self._memo[key]
 
 
@@ -223,7 +218,9 @@ class SweepPlan:
         if ratio is None or ratio > LIKELY:
             return None
         told = self.store.told_floor(o, d, dep, ret)
-        if told is not None and not meaningfully_cheaper(price, told):
+        # 同一波的放寬 LIKELY 倍：估價有誤差，預估只比說過的低一點的，實際常常真的再便宜 5% 以上
+        if ((told is not None and not meaningfully_cheaper(price, told))
+                or self.store.wave_told(o, d, dep, price / LIKELY)):
             return None
         return self.limits.open_now(o, d, price)
 

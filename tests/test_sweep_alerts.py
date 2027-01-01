@@ -77,6 +77,8 @@ def test_only_the_threshold_counts(tmp_path, monkeypatch):
         _google(st, "KHH", "OKA", _d(20), _d(25), 12000.0,
                 at=(NOW - timedelta(days=5, hours=i)).isoformat(timespec="seconds"))
     assert _run(st, monkeypatch) == (0, [])
+    _google(st, "KHH", "OKA", _d(21), _d(26), 6500.0)         # 剛好等於門檻：算
+    assert _run(st, monkeypatch)[1] == [("KHH", "OKA", _d(21), 6500.0, "absolute", "verified")]
 
 
 def test_out_of_range_stays_too_soon_and_old_rows_are_skipped(tmp_path, monkeypatch):
@@ -97,7 +99,7 @@ def test_prices_other_schedules_just_found_are_alerted_with_their_own_time(tmp_p
     found = NOW - timedelta(minutes=40)
     at = found.isoformat(timespec="seconds")
     _google(st, "KHH", "OKA", _d(42), _d(47), 5000.0, "SL", provider="serpapi", at=at)
-    _google(st, "KHH", "OKA", _d(43), _d(48), 5100.0, "IT", provider="scrapedo", at=at)
+    _google(st, "KHH", "OKA", _d(58), _d(63), 5100.0, "IT", provider="scrapedo", at=at)
     states = []
     monkeypatch.setattr(runner_mod, "notify", lambda o, v, s, **k: states.append(s) or ["telegram"])
     monkeypatch.setattr(runner_mod, "channels_configured", lambda: True)

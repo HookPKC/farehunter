@@ -136,15 +136,18 @@ def _already_alerted(store, offer, pstate, verdict, csig) -> bool:
         reason=verdict.reason)
 
 
-def _same_departure_no_news(store, offer, pstate, verdict) -> bool:
-    """同一條線、同一出發日 7 天內已通知過，這次沒有再便宜 10%（不管回程與航空：回程差一天的
-    兩趟對收的人是同一個消息；2026-11-23 KHH-FUK 11/25 出發 6,781 發了兩次）。
+def _told_nearby(store, offer, pstate, verdict) -> bool:
+    """差不多的消息說過了（不管回程與航空），兩種：
+    - 同一條線、同一出發日 7 天內已通知過，這次沒有再便宜 10%：回程差一天的兩趟對收的人是同一個消息
+      （2026-11-23 KHH-FUK 11/25 出發 6,781 發了兩次）；
+    - 同一波便宜：出發日差 14 天以內的 7 天內已通知過，這次沒有再便宜 5%（storage.wave_told）。
 
     **只能用最終價格、放在發送前**：快取那條路驗證前就判斷，會拿快取價去比，實價大跌而快取還沒
     跟上時真正的新低價發不出去（同 _downgrade_without_news 的理由）。"""
-    floor = store.departure_alert_floor(offer.origin, offer.destination, offer.depart_date,
-                                        reason=verdict.reason)
-    return floor is not None and not meaningfully_cheaper(pstate.selected_price, floor)
+    departure = (offer.origin, offer.destination, offer.depart_date)
+    floor = store.departure_alert_floor(*departure, reason=verdict.reason)
+    return ((floor is not None and not meaningfully_cheaper(pstate.selected_price, floor))
+            or store.wave_told(*departure, pstate.selected_price, reason=verdict.reason))
 
 
 def _downgrade_without_news(store, offer, pstate, csig) -> bool:
@@ -205,8 +208,8 @@ def _sweep_alerts(store, cfg, now, line_budget, legs=None) -> int:
     所以直接當「已驗證」：
     - 看兩條規則：固定門檻（absolute），以及高於門檻、但以同一段出發日來說便宜的同期低價
       （seasonal，ADR 0006）。big_drop／new_low 的基準是快取價算的統計，拿實價去比會誤判。
-    - 同期低價每條線每天（台灣日期）最多 per_route_daily 則，同一輪有好幾趟時先發比同期便宜最多
-      的；固定門檻不受這個上限影響。
+    - 每條線從最便宜的開始發：同一波便宜（出發日差 14 天以內）7 天內只說一次，後面差不多價格的會被擋下
+      （_told_nearby），改列在通知最後的「同價位的其他日期」。
     - 除了本輪巡檢，也看 EXTERNAL_PROVIDERS 在 CANDIDATE_SLA_HOURS 內寫入的（跟快取候選同一個
       「太舊不主動通知」標準），通知上的驗證時間寫它實際被查到的時間；上一輪看過的靠去重擋。
     - 住 MIN～MAX_STAY_NIGHTS 晚、出發日至少 SWEEP_ALERT_MIN_LEAD_DAYS 天後；同一趟取最新一次查到的最低價。
@@ -218,51 +221,40 @@ def _sweep_alerts(store, cfg, now, line_budget, legs=None) -> int:
               if r.get("sweep_alerts") and r.get("absolute_threshold")}
     if not routes:
         return 0
-    sent_count = 0
-    in_season = []
-    for trip, (r, seen_at) in sorted(_fresh_trips(store, now, routes).items(), key=lambda kv: kv[0]):
+    found = []
+    for trip, (r, seen_at) in _fresh_trips(store, now, routes).items():
         route = routes[trip[:2]]
         threshold = route["absolute_threshold"]
-        if r["price"] > threshold:
-            hit = _seasonal_hit(store, route, trip, r, seen_at, legs)
-            if hit is not None:
-                in_season.append((*hit, trip, r, seen_at))
-            continue
-        verdict = Verdict(True, "absolute",
-                          f"{r['price']:,.0f} {r['currency']} <= 門檻 {threshold:,.0f}")
+        verdict = (_seasonal_verdict(store, route, trip, r, seen_at, legs) if r["price"] > threshold else
+                   Verdict(True, "absolute", f"{r['price']:,.0f} {r['currency']} <= 門檻 {threshold:,.0f}"))
+        if verdict is not None:
+            found.append((r["price"] / threshold, trip, r, seen_at, verdict))
+    sent_count = 0
+    for _, trip, r, seen_at, verdict in sorted(found, key=lambda x: x[:2]):
         if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget, legs):
-            log.info("巡檢警報：%s→%s %s~%s %s %.0f（門檻 %.0f）",
-                     *trip, r["carriers"], r["price"], threshold)
-            sent_count += 1
-
-    for ratio, verdict, daily_max, trip, r, seen_at in sorted(in_season, key=lambda h: h[0]):
-        if seasonal.sent_today(store, *trip[:2], now) >= daily_max:
-            continue
-        if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget, legs):
-            log.info("同期低價警報：%s→%s %s~%s %s %.0f（同期中位數的 %.0f%%）",
-                     *trip, r["carriers"], r["price"], ratio * 100)
+            log.info("%s：%s→%s %s~%s %s %.0f（%s）",
+                     "同期低價警報" if verdict.reason == seasonal.REASON else "巡檢警報",
+                     *trip, r["carriers"], r["price"], verdict.detail)
             sent_count += 1
     return sent_count
 
 
-def _seasonal_hit(store, route: dict, trip: tuple, r, seen_at: datetime, legs=None):
-    """高於固定門檻的實價是不是同期低價（ADR 0006）。是 → (價格／同期中位數, Verdict, 每天上限)；
-    不是、沒開或同期資料不夠 → None。同期行情只用這一筆被查到之前的價格；查過的趟數不夠時用 legs
-    （官網單程價，本輪抓的）估。"""
+def _seasonal_verdict(store, route: dict, trip: tuple, r, seen_at: datetime, legs=None) -> Verdict | None:
+    """高於固定門檻的實價是不是同期低價（ADR 0006）；不是、沒開或同期資料不夠 → None。同期行情只用這一筆被查到
+    之前的價格；legs＝官網單程價（本輪抓的）。Google 和官網兩邊都算便宜時，通知寫 Google 的平常價（比較準）。"""
     rule = seasonal.rule_from(route)
     if rule is None:
         return None
-    level = seasonal.level(store, route, trip[2], seen_at, rule, legs)
-    if level is None or r["price"] > level.limit:
+    level = next((t for t in seasonal.levels(store, route, trip[2], seen_at, rule, legs) if r["price"] <= t.limit), None)
+    if level is None:
         return None
     ratio = r["price"] / level.median
     # 平常價＝中位數。原本寫「共比 35 趟」，使用者看不出是什麼、以為樣本變少了（2026-12-27）
     usual, among = ((f"約 {round(level.median, -2):,.0f}", "官網估價") if level.official
                     else (f" {level.median:,.0f}", " Google 實價"))
-    verdict = Verdict(True, seasonal.REASON,
-                      f"同期低價：{r['price']:,.0f} {r['currency']}，比前後 {rule.window_days} 天出發的平常價"
-                      f"{usual} 便宜 {(1 - ratio) * 100:.0f}%（比過 {level.samples} 組不同日期的{among}）")
-    return ratio, verdict, rule.per_route_daily
+    return Verdict(True, seasonal.REASON,
+                   f"同期低價：{r['price']:,.0f} {r['currency']}，比前後 {rule.window_days} 天出發的平常價"
+                   f"{usual} 便宜 {(1 - ratio) * 100:.0f}%（比過 {level.samples} 組不同日期的{among}）")
 
 
 def _other_dates(store, legs, now: datetime, trip: tuple, price: float, fare_class: str = "any") -> list:
@@ -291,7 +283,8 @@ def _send_sweep_alert(store, trip: tuple, r, seen_at: datetime, now: datetime,
         return False                      # 沒有航空公司名稱等無法確認的情況；不確定就不發
     csig = price_state.carrier_signature(offer.carriers)
     if (_already_alerted(store, offer, pstate, verdict, csig)
-            or _same_departure_no_news(store, offer, pstate, verdict)):
+            or _told_nearby(store, offer, pstate, verdict)):
+        log.info("夠便宜，但差不多的說過了，不重複通知：%s→%s %s~%s %.0f", *trip, offer.price)
         return False
     sent = notify(offer, verdict, pstate, line_budget=line_budget,
                   others=_other_dates(store, legs, now, trip, offer.price, fare_class))
@@ -321,7 +314,7 @@ def _full_alerts(store, cfg, now, line_budget, legs=None) -> int:
             found.append((r["price"] / deal.usual, trip, r, seen_at, deal))
     sent_count = 0
     for ratio, trip, r, seen_at, deal in sorted(found, key=lambda x: x[:2]):
-        if full_fares.told(store, routes[trip[:2]], trip[2], r["price"]):
+        if full_fares.told(store, *trip[:3], r["price"]):
             continue
         verdict = Verdict(True, full_fares.REASON, deal.detail(r["price"], r["currency"]))
         if _send_sweep_alert(store, trip, r, seen_at, now, verdict, line_budget, legs, fare_class="full"):
@@ -595,7 +588,7 @@ def run(config_path: str = "config.yaml", db_path: str = "prices.db",
                         pstate, eval_offer, verdict = checked
                     if _downgrade_without_news(store, offer, pstate, csig):
                         continue
-                    if _same_departure_no_news(store, offer, pstate, verdict):
+                    if _told_nearby(store, offer, pstate, verdict):
                         continue
                     sent = notify(eval_offer, verdict, pstate, line_budget=line_budget)
                     if not sent and channels_configured():
