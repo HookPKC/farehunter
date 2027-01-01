@@ -22,7 +22,7 @@ Pages 服務，SQLite（`prices.db`）存價，LINE 推播警報。
 **資料來源三層（更新頻率天差地遠，這是理解一切價差問題的鑰匙）**：
 - 快取估價：Travelpayouts/Aviasales，monitor **每小時**（頁面標「≈」「約」）
 - Google 實價：SerpAPI fsc-snapshot **每日** 06:10 UTC（「傳統航空最低」等精確價）
-- 航空公司官網實價：Scrape.do verify-airlines **每日**（驗證看板候選）
+- Scrape.do verify-airlines（驗證看板候選）：2027-01-01 起**不再自動跑**，只能手動（RUNBOOK §3d-5）
 - Google 實價（量最大）：Bright Data，monitor **每小時**順手查（ADR 0004）——警報發出前先驗證
   同一行程，剩下的額度巡檢各航線最便宜的行程；每月 5,000 次免費、配速用到 95%，帳本在
   prices.db 的 `api_usage`（巡檢查過哪些行程記在 `api_checks`，多久重查見 ADR 0007）。沒有
@@ -164,7 +164,7 @@ monitor 每小時 `:17` 應產生一筆 `chore: price observations` commit。**�
   2026-10-26 以前這種例外會直接讓整輪掛掉、Export／Commit 都不跑（`notify.py`）。
   只有整天都送不出去才需要查 token 或管道設定。
 - Verify Airlines 綠色但 log 有「今天全部失敗（連續第 N 天…）」＝Scrape.do 當天回 502（重試 3 次都沒過），
-  設計行為：看板、便宜日推播照做，連續 3 天才變紅（`verify_airlines.FAIL_DAYS`，RUNBOOK §3d-5）。
+  設計行為：看板、便宜日推播照做，連續 3 天才變紅（`verify_airlines.FAIL_DAYS`，RUNBOOK §3d-5）。2027-01-01 起只有手動跑才會遇到。
 - **KHH→NGO 長期 stale/dead ≠ 斷線**。Travelpayouts 只回 Aviasales 使用者近 7 天
   實際搜尋過的票價，這條線約 1–3 週才被搜一次：2026-07～09 共 6 段資料，每段
   都是一筆台灣虎航直飛票價、剛好存活 7 天後消失（最後一段 09-14～09-21），
